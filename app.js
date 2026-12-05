@@ -1,0 +1,1136 @@
+// ============================================================================
+// School Lost & Found — Main Application Logic
+// ============================================================================
+
+const SUPABASE_URL = 'https://qoxikwuabozvnaodyzwy.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_4FPYj4n3BsP-iPfR610VmA_RJ7abBRc';
+const STORAGE_BUCKET = 'item-images';
+
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true
+  }
+});
+
+// Application State
+const state = {
+  user: null,
+  profile: null,
+  items: [],
+  studentFilters: {
+    search: '',
+    category: 'all',
+    status: 'all'
+  },
+  teacherFilters: {
+    search: '',
+    status: 'all'
+  },
+  compressedImageBlob: null,
+  pendingDeleteItem: null,
+  deferredInstallPrompt: null
+};
+
+// DOM References
+const el = {
+  toastContainer: document.getElementById('toast-container'),
+  loadingOverlay: document.getElementById('loading-overlay'),
+  loadingText: document.getElementById('loading-text'),
+
+  appHeader: document.getElementById('app-header'),
+  headerRoleBadge: document.getElementById('header-role-badge'),
+  headerUserInfo: document.getElementById('header-user-info'),
+  btnRefresh: document.getElementById('btn-refresh'),
+  btnLogout: document.getElementById('btn-logout'),
+
+  authView: document.getElementById('auth-view'),
+  tabRoleStudent: document.getElementById('tab-role-student'),
+  tabRoleTeacher: document.getElementById('tab-role-teacher'),
+  studentAuthPanel: document.getElementById('student-auth-panel'),
+  teacherAuthPanel: document.getElementById('teacher-auth-panel'),
+  subtabStudentLogin: document.getElementById('subtab-student-login'),
+  subtabStudentRegister: document.getElementById('subtab-student-register'),
+
+  formStudentLogin: document.getElementById('form-student-login'),
+  studentLoginId: document.getElementById('student-login-id'),
+  studentLoginPassword: document.getElementById('student-login-password'),
+
+  formStudentRegister: document.getElementById('form-student-register'),
+  studentRegId: document.getElementById('student-reg-id'),
+  studentRegName: document.getElementById('student-reg-name'),
+  studentRegClassroom: document.getElementById('student-reg-classroom'),
+  studentRegPassword: document.getElementById('student-reg-password'),
+
+  formTeacherLogin: document.getElementById('form-teacher-login'),
+  teacherLoginId: document.getElementById('teacher-login-id'),
+  teacherLoginPassword: document.getElementById('teacher-login-password'),
+
+  pwaInstallBanner: document.getElementById('pwa-install-banner'),
+  pwaInstallDesc: document.getElementById('pwa-install-desc'),
+  btnPwaInstall: document.getElementById('btn-pwa-install'),
+
+  studentView: document.getElementById('student-view'),
+  studentStatTotal: document.getElementById('student-stat-total'),
+  studentStatAvailable: document.getElementById('student-stat-available'),
+  studentStatClaimed: document.getElementById('student-stat-claimed'),
+  studentSearchInput: document.getElementById('student-search-input'),
+  studentStatusFilter: document.getElementById('student-status-filter'),
+  studentCategoryChips: document.getElementById('student-category-chips'),
+  studentItemsGrid: document.getElementById('student-items-grid'),
+  studentEmptyState: document.getElementById('student-empty-state'),
+
+  teacherView: document.getElementById('teacher-view'),
+  formAddItem: document.getElementById('form-add-item'),
+  itemTitle: document.getElementById('item-title'),
+  itemCategory: document.getElementById('item-category'),
+  itemFoundDate: document.getElementById('item-found-date'),
+  itemFoundLocation: document.getElementById('item-found-location'),
+  itemPickupLocation: document.getElementById('item-pickup-location'),
+  itemImageInput: document.getElementById('item-image-input'),
+  imagePlaceholderBox: document.getElementById('image-placeholder-box'),
+  imagePreviewBox: document.getElementById('image-preview-box'),
+  itemImagePreview: document.getElementById('item-image-preview'),
+  itemImageMeta: document.getElementById('item-image-meta'),
+
+  teacherItemCount: document.getElementById('teacher-item-count'),
+  teacherSearchInput: document.getElementById('teacher-search-input'),
+  teacherStatusFilter: document.getElementById('teacher-status-filter'),
+  teacherItemsList: document.getElementById('teacher-items-list'),
+  teacherEmptyState: document.getElementById('teacher-empty-state'),
+
+  detailModal: document.getElementById('detail-modal'),
+  modalCloseBtn: document.getElementById('modal-close-btn'),
+  modalImage: document.getElementById('modal-image'),
+  modalStatusBadge: document.getElementById('modal-status-badge'),
+  modalCategoryBadge: document.getElementById('modal-category-badge'),
+  modalTitle: document.getElementById('modal-title'),
+  modalFoundLocation: document.getElementById('modal-found-location'),
+  modalFoundDate: document.getElementById('modal-found-date'),
+  modalPickupLocation: document.getElementById('modal-pickup-location'),
+
+  confirmModal: document.getElementById('confirm-modal'),
+  confirmModalDesc: document.getElementById('confirm-modal-desc'),
+  confirmCancelBtn: document.getElementById('confirm-cancel-btn'),
+  confirmDeleteBtn: document.getElementById('confirm-delete-btn')
+};
+
+// ============================================================================
+// UI Helpers: Loading, Toast, Date & Formatting
+// ============================================================================
+
+function showLoading(message = 'กำลังดำเนินการ...') {
+  el.loadingText.textContent = message;
+  el.loadingOverlay.classList.remove('hidden');
+}
+
+function hideLoading() {
+  el.loadingOverlay.classList.add('hidden');
+}
+
+function showToast(message, type = 'info') {
+  const styles = {
+    success: 'bg-emerald-600 text-white shadow-emerald-200',
+    error: 'bg-rose-600 text-white shadow-rose-200',
+    info: 'bg-slate-800 text-white shadow-slate-200'
+  };
+
+  const icons = {
+    success: '✓',
+    error: '✕',
+    info: 'ℹ'
+  };
+
+  const toast = document.createElement('div');
+  toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg text-sm font-medium animate-toast-in ${styles[type] || styles.info}`;
+
+  const iconSpan = document.createElement('span');
+  iconSpan.className = 'w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold shrink-0';
+  iconSpan.textContent = icons[type] || icons.info;
+
+  const textSpan = document.createElement('span');
+  textSpan.className = 'flex-1 leading-snug';
+  textSpan.textContent = message;
+
+  toast.appendChild(iconSpan);
+  toast.appendChild(textSpan);
+  el.toastContainer.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.add('opacity-0', 'transition-opacity', 'duration-200');
+    setTimeout(() => toast.remove(), 220);
+  }, 3600);
+}
+
+function formatThaiDate(dateStr) {
+  if (!dateStr) return '-';
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  return date.toLocaleDateString('th-TH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  });
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 KB';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getTodayDateString() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getStatusBadgeMeta(status) {
+  if (status === 'claimed') {
+    return {
+      label: 'คืนแล้ว',
+      className: 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+    };
+  }
+  return {
+    label: 'รอเจ้าของมารับ',
+    className: 'bg-amber-100 text-amber-800 border border-amber-200'
+  };
+}
+
+function translateAuthError(error) {
+  const msg = (error?.message || '').toLowerCase();
+  if (msg.includes('invalid login credentials')) {
+    return 'รหัสประจำตัว/ชื่อผู้ใช้ หรือรหัสผ่านไม่ถูกต้อง';
+  }
+  if (msg.includes('user already registered')) {
+    return 'เลขประจำตัวนักเรียนนี้ลงทะเบียนแล้ว กรุณาเข้าสู่ระบบ';
+  }
+  if (msg.includes('password should be at least')) {
+    return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+  }
+  if (msg.includes('email rate limit')) {
+    return 'ทำรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
+  }
+  return error?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อระบบ';
+}
+
+// ============================================================================
+// View Routing & Auth Tabs
+// ============================================================================
+
+function switchRoleTab(role) {
+  const isStudent = role === 'student';
+
+  el.tabRoleStudent.className = isStudent
+    ? 'py-2.5 px-3 rounded-xl text-sm font-semibold transition-all bg-white text-indigo-600 shadow-xs'
+    : 'py-2.5 px-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+  el.tabRoleTeacher.className = !isStudent
+    ? 'py-2.5 px-3 rounded-xl text-sm font-semibold transition-all bg-white text-slate-900 shadow-xs'
+    : 'py-2.5 px-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+  el.studentAuthPanel.classList.toggle('hidden', !isStudent);
+  el.teacherAuthPanel.classList.toggle('hidden', isStudent);
+}
+
+function switchStudentSubTab(mode) {
+  const isLogin = mode === 'login';
+
+  el.subtabStudentLogin.className = isLogin
+    ? 'flex-1 pb-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition-colors'
+    : 'flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors';
+
+  el.subtabStudentRegister.className = !isLogin
+    ? 'flex-1 pb-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition-colors'
+    : 'flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors';
+
+  el.formStudentLogin.classList.toggle('hidden', !isLogin);
+  el.formStudentRegister.classList.toggle('hidden', isLogin);
+}
+
+function showAuthView() {
+  el.appHeader.classList.add('hidden');
+  el.studentView.classList.add('hidden');
+  el.teacherView.classList.add('hidden');
+  el.authView.classList.remove('hidden');
+}
+
+function showDashboardForRole(profile) {
+  el.authView.classList.add('hidden');
+  el.appHeader.classList.remove('hidden');
+
+  const isTeacher = profile.role === 'teacher';
+
+  if (isTeacher) {
+    el.headerRoleBadge.textContent = 'คุณครู';
+    el.headerRoleBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900 text-white';
+    el.headerUserInfo.textContent = profile.full_name || profile.identifier || 'ผู้ดูแลระบบ';
+    el.studentView.classList.add('hidden');
+    el.teacherView.classList.remove('hidden');
+  } else {
+    el.headerRoleBadge.textContent = 'นักเรียน';
+    el.headerRoleBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700';
+    const roomPart = profile.classroom ? ` • ${profile.classroom}` : '';
+    const idPart = profile.identifier ? ` (${profile.identifier})` : '';
+    el.headerUserInfo.textContent = `${profile.full_name || 'นักเรียน'}${idPart}${roomPart}`;
+    el.teacherView.classList.add('hidden');
+    el.studentView.classList.remove('hidden');
+  }
+}
+
+// ============================================================================
+// Authentication & Profile Resolution
+// ============================================================================
+
+async function fetchUserProfile(userId) {
+  const { data, error } = await supabaseClient
+    .from('profiles')
+    .select('id, identifier, full_name, classroom, role, created_at')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
+async function resolveSessionAndLoad(session) {
+  if (!session || !session.user) {
+    state.user = null;
+    state.profile = null;
+    state.items = [];
+    showAuthView();
+    return;
+  }
+
+  state.user = session.user;
+
+  try {
+    const profile = await fetchUserProfile(session.user.id);
+    if (!profile) {
+      showToast('ไม่พบข้อมูลโปรไฟล์ผู้ใช้ในระบบ กรุณาติดต่อครูผู้ดูแล', 'error');
+      await supabaseClient.auth.signOut();
+      showAuthView();
+      return;
+    }
+
+    state.profile = profile;
+    showDashboardForRole(profile);
+    await loadItems();
+  } catch (err) {
+    console.error('Profile resolution error:', err);
+    showToast(`โหลดข้อมูลผู้ใช้ไม่สำเร็จ: ${err.message}`, 'error');
+    showAuthView();
+  }
+}
+
+async function handleStudentRegister(e) {
+  e.preventDefault();
+
+  const identifier = el.studentRegId.value.trim();
+  const fullName = el.studentRegName.value.trim();
+  const classroom = el.studentRegClassroom.value.trim();
+  const password = el.studentRegPassword.value;
+
+  if (!identifier || !fullName || !classroom) {
+    showToast('กรุณากรอกข้อมูลให้ครบทุกช่อง', 'error');
+    return;
+  }
+  if (password.length < 6) {
+    showToast('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร', 'error');
+    return;
+  }
+
+  const email = `${identifier}@student.school.local`;
+  showLoading('กำลังสมัครสมาชิก...');
+
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          identifier,
+          full_name: fullName,
+          classroom,
+          role: 'student'
+        }
+      }
+    });
+
+    if (error) throw error;
+    if (!data.user) throw new Error('ไม่สามารถสร้างบัญชีผู้ใช้ได้');
+
+    const { error: profileError } = await supabaseClient
+      .from('profiles')
+      .upsert(
+        {
+          id: data.user.id,
+          identifier,
+          full_name: fullName,
+          classroom,
+          role: 'student'
+        },
+        { onConflict: 'id' }
+      );
+
+    if (profileError) throw profileError;
+
+    el.formStudentRegister.reset();
+    showToast('สมัครสมาชิกสำเร็จ ยินดีต้อนรับ!', 'success');
+
+    if (data.session) {
+      await resolveSessionAndLoad(data.session);
+    } else {
+      // Fallback if Supabase email confirmation is enabled
+      switchStudentSubTab('login');
+      el.studentLoginId.value = identifier;
+    }
+  } catch (err) {
+    console.error('Student register error:', err);
+    showToast(translateAuthError(err), 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function handleStudentLogin(e) {
+  e.preventDefault();
+
+  const identifier = el.studentLoginId.value.trim();
+  const password = el.studentLoginPassword.value;
+
+  if (!identifier || !password) {
+    showToast('กรุณากรอกเลขประจำตัวและรหัสผ่าน', 'error');
+    return;
+  }
+
+  const email = identifier.includes('@') ? identifier : `${identifier}@student.school.local`;
+  showLoading('กำลังเข้าสู่ระบบ...');
+
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+
+    el.formStudentLogin.reset();
+    await resolveSessionAndLoad(data.session);
+    showToast('เข้าสู่ระบบสำเร็จ', 'success');
+  } catch (err) {
+    console.error('Student login error:', err);
+    showToast(translateAuthError(err), 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function handleTeacherLogin(e) {
+  e.preventDefault();
+
+  const rawInput = el.teacherLoginId.value.trim();
+  const password = el.teacherLoginPassword.value;
+
+  if (!rawInput || !password) {
+    showToast('กรุณากรอกชื่อผู้ใช้หรืออีเมล และรหัสผ่าน', 'error');
+    return;
+  }
+
+  const email = rawInput.includes('@') ? rawInput : `${rawInput}@school.local`;
+  showLoading('กำลังเข้าสู่ระบบครู...');
+
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+
+    el.formTeacherLogin.reset();
+    await resolveSessionAndLoad(data.session);
+    showToast('เข้าสู่ระบบสำเร็จ', 'success');
+  } catch (err) {
+    console.error('Teacher login error:', err);
+    showToast(translateAuthError(err), 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function handleLogout() {
+  showLoading('กำลังออกจากระบบ...');
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) throw error;
+    state.user = null;
+    state.profile = null;
+    state.items = [];
+    showAuthView();
+    showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+  } catch (err) {
+    console.error('Sign out error:', err);
+    showToast(`ออกจากระบบไม่สำเร็จ: ${err.message}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+// ============================================================================
+// Data Loading & Rendering
+// ============================================================================
+
+async function loadItems(silent = false) {
+  if (!silent) showLoading('กำลังโหลดรายการสิ่งของ...');
+  try {
+    const { data, error } = await supabaseClient
+      .from('items')
+      .select('id, title, category, found_location, found_date, pickup_location, image_url, status, created_by, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    state.items = data || [];
+
+    if (state.profile?.role === 'teacher') {
+      renderTeacherItems();
+    } else {
+      renderStudentItems();
+    }
+  } catch (err) {
+    console.error('Load items error:', err);
+    showToast(`โหลดรายการไม่สำเร็จ: ${err.message}`, 'error');
+  } finally {
+    if (!silent) hideLoading();
+  }
+}
+
+// ---------------- Student Dashboard (Read-only) ----------------
+
+function renderStudentItems() {
+  const total = state.items.length;
+  const availableCount = state.items.filter((i) => i.status === 'available').length;
+  const claimedCount = state.items.filter((i) => i.status === 'claimed').length;
+
+  el.studentStatTotal.textContent = total;
+  el.studentStatAvailable.textContent = availableCount;
+  el.studentStatClaimed.textContent = claimedCount;
+
+  const searchQ = state.studentFilters.search.trim().toLowerCase();
+  const catQ = state.studentFilters.category;
+  const statusQ = state.studentFilters.status;
+
+  const filtered = state.items.filter((item) => {
+    const matchesSearch = !searchQ || (item.title || '').toLowerCase().includes(searchQ);
+    const matchesCategory = catQ === 'all' || item.category === catQ;
+    const matchesStatus = statusQ === 'all' || item.status === statusQ;
+    return matchesSearch && matchesCategory && matchesStatus;
+  });
+
+  el.studentItemsGrid.innerHTML = '';
+
+  if (filtered.length === 0) {
+    el.studentEmptyState.classList.remove('hidden');
+    return;
+  }
+
+  el.studentEmptyState.classList.add('hidden');
+  const fragment = document.createDocumentFragment();
+
+  filtered.forEach((item) => {
+    const badge = getStatusBadgeMeta(item.status);
+
+    const card = document.createElement('article');
+    card.className = 'group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-indigo-200 transition-all cursor-pointer flex flex-col';
+    card.addEventListener('click', () => openDetailModal(item));
+
+    // Image box
+    const imgWrap = document.createElement('div');
+    imgWrap.className = 'relative aspect-[4/3] bg-slate-100 overflow-hidden';
+
+    const img = document.createElement('img');
+    img.src = item.image_url || './icons/icon-192.png';
+    img.alt = item.title || 'สิ่งของที่พบ';
+    img.loading = 'lazy';
+    img.className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300';
+    imgWrap.appendChild(img);
+
+    const statusPill = document.createElement('span');
+    statusPill.className = `absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold shadow-xs ${badge.className}`;
+    statusPill.textContent = badge.label;
+    imgWrap.appendChild(statusPill);
+
+    // Body
+    const body = document.createElement('div');
+    body.className = 'p-3 flex-1 flex flex-col justify-between gap-2';
+
+    const topGroup = document.createElement('div');
+
+    const catTag = document.createElement('span');
+    catTag.className = 'inline-block text-[10px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md mb-1';
+    catTag.textContent = item.category || 'อื่น ๆ';
+
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'text-xs sm:text-sm font-bold text-slate-900 line-clamp-2 leading-snug';
+    titleEl.textContent = item.title;
+
+    topGroup.appendChild(catTag);
+    topGroup.appendChild(titleEl);
+
+    const meta = document.createElement('div');
+    meta.className = 'text-[11px] text-slate-500 space-y-0.5 pt-1 border-t border-slate-100';
+
+    const locP = document.createElement('p');
+    locP.className = 'truncate';
+    locP.textContent = `📍 ${item.found_location || '-'}`;
+
+    const dateP = document.createElement('p');
+    dateP.textContent = `📅 ${formatThaiDate(item.found_date)}`;
+
+    meta.appendChild(locP);
+    meta.appendChild(dateP);
+
+    body.appendChild(topGroup);
+    body.appendChild(meta);
+
+    card.appendChild(imgWrap);
+    card.appendChild(body);
+    fragment.appendChild(card);
+  });
+
+  el.studentItemsGrid.appendChild(fragment);
+}
+
+// ---------------- Teacher Dashboard (CRUD) ----------------
+
+function renderTeacherItems() {
+  const searchQ = state.teacherFilters.search.trim().toLowerCase();
+  const statusQ = state.teacherFilters.status;
+
+  const filtered = state.items.filter((item) => {
+    const matchesSearch = !searchQ || (item.title || '').toLowerCase().includes(searchQ);
+    const matchesStatus = statusQ === 'all' || item.status === statusQ;
+    return matchesSearch && matchesStatus;
+  });
+
+  el.teacherItemCount.textContent = `แสดง ${filtered.length} จากทั้งหมด ${state.items.length} รายการ`;
+  el.teacherItemsList.innerHTML = '';
+
+  if (filtered.length === 0) {
+    el.teacherEmptyState.classList.remove('hidden');
+    return;
+  }
+
+  el.teacherEmptyState.classList.add('hidden');
+  const fragment = document.createDocumentFragment();
+
+  filtered.forEach((item) => {
+    const badge = getStatusBadgeMeta(item.status);
+    const isClaimed = item.status === 'claimed';
+
+    const row = document.createElement('div');
+    row.className = 'flex flex-col sm:flex-row gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white transition-colors';
+
+    // Thumbnail
+    const thumbBtn = document.createElement('button');
+    thumbBtn.type = 'button';
+    thumbBtn.className = 'w-full sm:w-24 h-40 sm:h-24 rounded-xl overflow-hidden bg-slate-200 shrink-0 focus:outline-none';
+    thumbBtn.addEventListener('click', () => openDetailModal(item));
+
+    const img = document.createElement('img');
+    img.src = item.image_url || './icons/icon-192.png';
+    img.alt = item.title || 'สิ่งของที่พบ';
+    img.loading = 'lazy';
+    img.className = 'w-full h-full object-cover';
+    thumbBtn.appendChild(img);
+
+    // Info
+    const info = document.createElement('div');
+    info.className = 'flex-1 min-w-0 flex flex-col justify-between gap-2';
+
+    const headerRow = document.createElement('div');
+    headerRow.className = 'flex items-start justify-between gap-2';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'min-w-0';
+
+    const titleBtn = document.createElement('button');
+    titleBtn.type = 'button';
+    titleBtn.className = 'text-left text-sm font-bold text-slate-900 hover:text-indigo-600 truncate block w-full';
+    titleBtn.textContent = item.title;
+    titleBtn.addEventListener('click', () => openDetailModal(item));
+
+    const subText = document.createElement('p');
+    subText.className = 'text-xs text-slate-500 mt-0.5 truncate';
+    subText.textContent = `${item.category} • พบที่ ${item.found_location} (${formatThaiDate(item.found_date)})`;
+
+    const pickupText = document.createElement('p');
+    pickupText.className = 'text-xs text-indigo-700 font-medium mt-0.5 truncate';
+    pickupText.textContent = `จุดรับคืน: ${item.pickup_location}`;
+
+    titleWrap.appendChild(titleBtn);
+    titleWrap.appendChild(subText);
+    titleWrap.appendChild(pickupText);
+
+    const statusBadge = document.createElement('span');
+    statusBadge.className = `shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${badge.className}`;
+    statusBadge.textContent = badge.label;
+
+    headerRow.appendChild(titleWrap);
+    headerRow.appendChild(statusBadge);
+
+    // Actions
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'flex flex-wrap items-center gap-2 pt-1';
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = isClaimed
+      ? 'flex-1 sm:flex-none px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors'
+      : 'flex-1 sm:flex-none px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors';
+    toggleBtn.textContent = isClaimed ? 'เปลี่ยนเป็นรอรับคืน' : 'ทำเครื่องหมายว่าคืนแล้ว';
+    toggleBtn.addEventListener('click', () => handleToggleStatus(item));
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors';
+    deleteBtn.textContent = 'ลบรายการ';
+    deleteBtn.addEventListener('click', () => openDeleteConfirmModal(item));
+
+    actionsRow.appendChild(toggleBtn);
+    actionsRow.appendChild(deleteBtn);
+
+    info.appendChild(headerRow);
+    info.appendChild(actionsRow);
+
+    row.appendChild(thumbBtn);
+    row.appendChild(info);
+    fragment.appendChild(row);
+  });
+
+  el.teacherItemsList.appendChild(fragment);
+}
+
+// ============================================================================
+// Client-side Image Compression (HTML5 Canvas: maxWidth 800px, quality 0.7)
+// ============================================================================
+
+function compressImage(file, maxWidth = 800, quality = 0.7) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพ'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+
+      let targetWidth = img.naturalWidth || img.width;
+      let targetHeight = img.naturalHeight || img.height;
+
+      if (targetWidth > maxWidth) {
+        const ratio = maxWidth / targetWidth;
+        targetWidth = maxWidth;
+        targetHeight = Math.round(targetHeight * ratio);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('ไม่สามารถประมวลผลรูปภาพผ่าน Canvas ได้'));
+        return;
+      }
+
+      // White backdrop prevents transparent PNGs from turning black in JPEG
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
+      ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            reject(new Error('การบีบอัดรูปภาพล้มเหลว'));
+            return;
+          }
+          resolve({
+            blob,
+            width: targetWidth,
+            height: targetHeight
+          });
+        },
+        'image/jpeg',
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพได้'));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+async function handleImageSelected(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const result = await compressImage(file, 800, 0.7);
+    state.compressedImageBlob = result.blob;
+
+    const previewUrl = URL.createObjectURL(result.blob);
+    el.itemImagePreview.onload = () => URL.revokeObjectURL(previewUrl);
+    el.itemImagePreview.src = previewUrl;
+
+    el.itemImageMeta.textContent = `บีบอัดแล้ว (${result.width}×${result.height}px) • ${formatBytes(file.size)} → ${formatBytes(result.blob.size)}`;
+    el.imagePlaceholderBox.classList.add('hidden');
+    el.imagePreviewBox.classList.remove('hidden');
+  } catch (err) {
+    console.error('Image compression error:', err);
+    state.compressedImageBlob = null;
+    el.itemImageInput.value = '';
+    showToast(err.message || 'ไม่สามารถประมวลผลรูปภาพได้', 'error');
+  }
+}
+
+function resetImagePicker() {
+  state.compressedImageBlob = null;
+  el.itemImageInput.value = '';
+  el.itemImagePreview.src = '';
+  el.itemImageMeta.textContent = '';
+  el.imagePreviewBox.classList.add('hidden');
+  el.imagePlaceholderBox.classList.remove('hidden');
+}
+
+// ============================================================================
+// Teacher CRUD Handlers
+// ============================================================================
+
+async function handleAddItem(e) {
+  e.preventDefault();
+
+  if (state.profile?.role !== 'teacher') {
+    showToast('เฉพาะคุณครูเท่านั้นที่สามารถเพิ่มรายการได้', 'error');
+    return;
+  }
+
+  const title = el.itemTitle.value.trim();
+  const category = el.itemCategory.value;
+  const foundDate = el.itemFoundDate.value;
+  const foundLocation = el.itemFoundLocation.value.trim();
+  const pickupLocation = el.itemPickupLocation.value.trim();
+
+  if (!title || !category || !foundDate || !foundLocation || !pickupLocation) {
+    showToast('กรุณากรอกข้อมูลให้ครบทุกช่อง', 'error');
+    return;
+  }
+
+  if (!state.compressedImageBlob) {
+    showToast('กรุณาเลือกรูปภาพหรือถ่ายรูปสิ่งของ', 'error');
+    return;
+  }
+
+  showLoading('กำลังอัปโหลดรูปภาพและบันทึกข้อมูล...');
+
+  try {
+    const fileName = `item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+
+    const { error: uploadError } = await supabaseClient.storage
+      .from(STORAGE_BUCKET)
+      .upload(fileName, state.compressedImageBlob, {
+        contentType: 'image/jpeg',
+        cacheControl: '3600',
+        upsert: false
+      });
+
+    if (uploadError) throw uploadError;
+
+    const { data: publicUrlData } = supabaseClient.storage
+      .from(STORAGE_BUCKET)
+      .getPublicUrl(fileName);
+
+    const imageUrl = publicUrlData?.publicUrl;
+    if (!imageUrl) throw new Error('ไม่สามารถรับ Public URL ของรูปภาพได้');
+
+    const { error: insertError } = await supabaseClient
+      .from('items')
+      .insert({
+        title,
+        category,
+        found_location: foundLocation,
+        found_date: foundDate,
+        pickup_location: pickupLocation,
+        image_url: imageUrl,
+        status: 'available',
+        created_by: state.user.id
+      });
+
+    if (insertError) throw insertError;
+
+    el.formAddItem.reset();
+    el.itemFoundDate.value = getTodayDateString();
+    resetImagePicker();
+
+    await loadItems(true);
+    showToast('บันทึกรายการของที่พบเรียบร้อยแล้ว', 'success');
+  } catch (err) {
+    console.error('Add item error:', err);
+    showToast(`บันทึกข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function handleToggleStatus(item) {
+  if (state.profile?.role !== 'teacher') return;
+
+  const nextStatus = item.status === 'claimed' ? 'available' : 'claimed';
+  const label = nextStatus === 'claimed' ? 'คืนแล้ว' : 'รอรับคืน';
+  showLoading('กำลังอัปเดตสถานะ...');
+
+  try {
+    const { error } = await supabaseClient
+      .from('items')
+      .update({ status: nextStatus })
+      .eq('id', item.id);
+
+    if (error) throw error;
+
+    await loadItems(true);
+    showToast(`อัปเดตสถานะเป็น "${label}" แล้ว`, 'success');
+  } catch (err) {
+    console.error('Toggle status error:', err);
+    showToast(`อัปเดตสถานะไม่สำเร็จ: ${err.message}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+function extractStoragePathFromUrl(url) {
+  if (!url) return null;
+  const marker = `/storage/v1/object/public/${STORAGE_BUCKET}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+}
+
+async function handleConfirmDelete() {
+  const item = state.pendingDeleteItem;
+  if (!item || state.profile?.role !== 'teacher') {
+    closeDeleteConfirmModal();
+    return;
+  }
+
+  closeDeleteConfirmModal();
+  showLoading('กำลังลบรายการ...');
+
+  try {
+    const { error } = await supabaseClient
+      .from('items')
+      .delete()
+      .eq('id', item.id);
+
+    if (error) throw error;
+
+    // Best-effort cleanup of storage image
+    const storagePath = extractStoragePathFromUrl(item.image_url);
+    if (storagePath) {
+      await supabaseClient.storage.from(STORAGE_BUCKET).remove([storagePath]).catch(() => {});
+    }
+
+    await loadItems(true);
+    showToast('ลบรายการเรียบร้อยแล้ว', 'success');
+  } catch (err) {
+    console.error('Delete item error:', err);
+    showToast(`ลบรายการไม่สำเร็จ: ${err.message}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+// ============================================================================
+// Modals
+// ============================================================================
+
+function openDetailModal(item) {
+  const badge = getStatusBadgeMeta(item.status);
+  el.modalImage.src = item.image_url || './icons/icon-192.png';
+  el.modalStatusBadge.textContent = badge.label;
+  el.modalStatusBadge.className = `inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${badge.className}`;
+  el.modalCategoryBadge.textContent = item.category || 'อื่น ๆ';
+  el.modalTitle.textContent = item.title || '-';
+  el.modalFoundLocation.textContent = item.found_location || '-';
+  el.modalFoundDate.textContent = formatThaiDate(item.found_date);
+  el.modalPickupLocation.textContent = item.pickup_location || '-';
+
+  el.detailModal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeDetailModal() {
+  el.detailModal.classList.add('hidden');
+  document.body.classList.remove('overflow-hidden');
+}
+
+function openDeleteConfirmModal(item) {
+  state.pendingDeleteItem = item;
+  el.confirmModalDesc.textContent = `คุณต้องการลบรายการ "${item.title}" ใช่หรือไม่? ข้อมูลจะถูกลบอย่างถาวร`;
+  el.confirmModal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closeDeleteConfirmModal() {
+  state.pendingDeleteItem = null;
+  el.confirmModal.classList.add('hidden');
+  document.body.classList.remove('overflow-hidden');
+}
+
+// ============================================================================
+// PWA Service Worker & Install Prompt
+// ============================================================================
+
+function initPWA() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service worker registration failed:', err);
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredInstallPrompt = e;
+    el.pwaInstallBanner.classList.remove('hidden');
+  });
+
+  el.btnPwaInstall.addEventListener('click', async () => {
+    if (!state.deferredInstallPrompt) return;
+    state.deferredInstallPrompt.prompt();
+    const { outcome } = await state.deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+      el.pwaInstallBanner.classList.add('hidden');
+    }
+    state.deferredInstallPrompt = null;
+  });
+
+  // Show subtle iOS Safari A2HS guide if not already installed
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isIos && !isStandalone) {
+    el.pwaInstallDesc.textContent = 'บน iOS: แตะปุ่มแชร์ (Share) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"';
+    el.btnPwaInstall.classList.add('hidden');
+    el.pwaInstallBanner.classList.remove('hidden');
+  }
+}
+
+// ============================================================================
+// Event Listeners & Initialization
+// ============================================================================
+
+function bindEvents() {
+  // Auth role & mode tabs
+  el.tabRoleStudent.addEventListener('click', () => switchRoleTab('student'));
+  el.tabRoleTeacher.addEventListener('click', () => switchRoleTab('teacher'));
+  el.subtabStudentLogin.addEventListener('click', () => switchStudentSubTab('login'));
+  el.subtabStudentRegister.addEventListener('click', () => switchStudentSubTab('register'));
+
+  // Auth forms
+  el.formStudentRegister.addEventListener('submit', handleStudentRegister);
+  el.formStudentLogin.addEventListener('submit', handleStudentLogin);
+  el.formTeacherLogin.addEventListener('submit', handleTeacherLogin);
+
+  // Header actions
+  el.btnLogout.addEventListener('click', handleLogout);
+  el.btnRefresh.addEventListener('click', () => loadItems());
+
+  // Student filters
+  el.studentSearchInput.addEventListener('input', (e) => {
+    state.studentFilters.search = e.target.value;
+    renderStudentItems();
+  });
+
+  el.studentStatusFilter.addEventListener('change', (e) => {
+    state.studentFilters.status = e.target.value;
+    renderStudentItems();
+  });
+
+  el.studentCategoryChips.querySelectorAll('.category-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      state.studentFilters.category = chip.dataset.category;
+      el.studentCategoryChips.querySelectorAll('.category-chip').forEach((btn) => {
+        const active = btn.dataset.category === state.studentFilters.category;
+        btn.className = active
+          ? 'category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-indigo-600 text-white transition-colors'
+          : 'category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors';
+      });
+      renderStudentItems();
+    });
+  });
+
+  // Teacher form & filters
+  el.itemImageInput.addEventListener('change', handleImageSelected);
+  el.formAddItem.addEventListener('submit', handleAddItem);
+
+  el.teacherSearchInput.addEventListener('input', (e) => {
+    state.teacherFilters.search = e.target.value;
+    renderTeacherItems();
+  });
+
+  el.teacherStatusFilter.addEventListener('change', (e) => {
+    state.teacherFilters.status = e.target.value;
+    renderTeacherItems();
+  });
+
+  // Modals
+  el.modalCloseBtn.addEventListener('click', closeDetailModal);
+  el.detailModal.addEventListener('click', (e) => {
+    if (e.target === el.detailModal) closeDetailModal();
+  });
+
+  el.confirmCancelBtn.addEventListener('click', closeDeleteConfirmModal);
+  el.confirmDeleteBtn.addEventListener('click', handleConfirmDelete);
+  el.confirmModal.addEventListener('click', (e) => {
+    if (e.target === el.confirmModal) closeDeleteConfirmModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeDetailModal();
+      closeDeleteConfirmModal();
+    }
+  });
+}
+
+async function initApp() {
+  bindEvents();
+  initPWA();
+  el.itemFoundDate.value = getTodayDateString();
+
+  showLoading('กำลังตรวจสอบสถานะการเข้าสู่ระบบ...');
+  try {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    await resolveSessionAndLoad(data.session);
+  } catch (err) {
+    console.error('Session init error:', err);
+    showAuthView();
+  } finally {
+    hideLoading();
+  }
+
+  // Keep state synced on token refresh or external sign-out
+  supabaseClient.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') {
+      state.user = null;
+      state.profile = null;
+      state.items = [];
+      showAuthView();
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
