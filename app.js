@@ -6,6 +6,58 @@ const SUPABASE_URL = 'https://qoxikwuabozvnaodyzwy.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_4FPYj4n3BsP-iPfR610VmA_RJ7abBRc';
 const STORAGE_BUCKET = 'item-images';
 
+// ----------------------------------------------------------------------------
+// Fatal error screen (e.g. the Supabase CDN script failed to load)
+// ----------------------------------------------------------------------------
+
+function renderFatalError(detail) {
+  const paint = () => {
+    const overlay = document.createElement('div');
+    overlay.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4';
+
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center';
+
+    const icon = document.createElement('div');
+    icon.className = 'w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl font-bold';
+    icon.textContent = '!';
+
+    const title = document.createElement('h2');
+    title.className = 'text-base font-bold text-slate-900';
+    title.textContent = 'โหลดระบบไม่สำเร็จ';
+
+    const desc = document.createElement('p');
+    desc.className = 'text-sm text-slate-600 mt-1.5 leading-relaxed';
+    desc.textContent = 'ไม่สามารถโหลดไลบรารีที่ใช้เชื่อมต่อฐานข้อมูลได้ กรุณาตรวจสอบอินเทอร์เน็ตของอุปกรณ์ แล้วกด "ลองอีกครั้ง"';
+
+    const detailEl = document.createElement('p');
+    detailEl.className = 'text-[11px] text-slate-400 mt-2 break-words';
+    detailEl.textContent = detail || '';
+
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'mt-5 w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-colors';
+    retry.textContent = 'ลองอีกครั้ง';
+    retry.addEventListener('click', () => window.location.reload());
+
+    card.append(icon, title, desc, detailEl, retry);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    document.body.classList.add('overflow-hidden');
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', paint);
+  } else {
+    paint();
+  }
+}
+
+if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+  renderFatalError('Supabase JS SDK is not loaded (CDN blocked or offline).');
+  throw new Error('Supabase JS SDK is not available');
+}
+
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     persistSession: true,
@@ -216,6 +268,12 @@ function translateAuthError(error) {
   if (msg.includes('email rate limit')) {
     return 'ทำรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
   }
+  if (msg.includes('email not confirmed')) {
+    return 'อีเมลนี้ยังไม่ได้ยืนยัน กรุณาตรวจสอบกล่องจดหมายหรือให้ครูผู้ดูแลยืนยันบัญชีให้ก่อนเข้าสู่ระบบ';
+  }
+  if (msg.includes('invalid email')) {
+    return 'รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบเลขประจำตัวหรืออีเมลที่กรอก';
+  }
   return error?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อระบบ';
 }
 
@@ -298,6 +356,44 @@ async function fetchUserProfile(userId) {
   return data;
 }
 
+async function createProfileFromMetadata(user) {
+  const meta = user?.user_metadata || {};
+
+  // Only rebuild the profile for accounts made by the app sign-up form, which
+  // always writes identifier and role into the metadata. Teacher accounts made
+  // from the Supabase Dashboard have neither, so they are left untouched and
+  // must be set up by the teacher in charge.
+  const fromAppSignUp = Boolean(meta.identifier) || Boolean(meta.role);
+  if (!fromAppSignUp) return null;
+
+  const emailLocalPart = (user?.email || '').split('@')[0];
+
+  const identifier = String(meta.identifier || '').trim() || emailLocalPart;
+  const fullName = String(meta.full_name || '').trim() || identifier;
+  const classroom = String(meta.classroom || '').trim() || null;
+  const role = meta.role === 'teacher' ? 'teacher' : 'student';
+
+  if (!identifier) return null;
+
+  const { data, error } = await supabaseClient
+    .from('profiles')
+    .upsert(
+      {
+        id: user.id,
+        identifier,
+        full_name: fullName,
+        classroom,
+        role
+      },
+      { onConflict: 'id' }
+    )
+    .select('id, identifier, full_name, classroom, role, created_at')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
 async function resolveSessionAndLoad(session) {
   if (!session || !session.user) {
     state.user = null;
@@ -310,7 +406,18 @@ async function resolveSessionAndLoad(session) {
   state.user = session.user;
 
   try {
-    const profile = await fetchUserProfile(session.user.id);
+    let profile = await fetchUserProfile(session.user.id);
+
+    // No profile row yet: this happens when Supabase "Confirm email" was ON at
+    // sign-up, so the row could not be written without a session. Rebuild it
+    // from the sign-up metadata instead of signing the user out.
+    if (!profile) {
+      profile = await createProfileFromMetadata(session.user);
+      if (profile) {
+        showToast('สร้างข้อมูลโปรไฟล์ให้อัตโนมัติแล้ว', 'info');
+      }
+    }
+
     if (!profile) {
       showToast('ไม่พบข้อมูลโปรไฟล์ผู้ใช้ในระบบ กรุณาติดต่อครูผู้ดูแล', 'error');
       await supabaseClient.auth.signOut();
@@ -331,12 +438,12 @@ async function resolveSessionAndLoad(session) {
 async function handleStudentRegister(e) {
   e.preventDefault();
 
-  const identifier = el.studentRegId.value.trim();
+  const identifierInput = el.studentRegId.value.trim();
   const fullName = el.studentRegName.value.trim();
   const classroom = el.studentRegClassroom.value.trim();
   const password = el.studentRegPassword.value;
 
-  if (!identifier || !fullName || !classroom) {
+  if (!identifierInput || !fullName || !classroom) {
     showToast('กรุณากรอกข้อมูลให้ครบทุกช่อง', 'error');
     return;
   }
@@ -345,7 +452,25 @@ async function handleStudentRegister(e) {
     return;
   }
 
-  const email = `${identifier}@student.school.local`;
+  // Accept a student ID (e.g. 25007) or a full email address, same as login
+  let identifier = identifierInput;
+  let email = '';
+
+  if (identifierInput.includes('@')) {
+    identifier = identifierInput.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+      showToast('รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'error');
+      return;
+    }
+    email = identifier;
+  } else {
+    if (!/^[A-Za-z0-9._-]+$/.test(identifierInput)) {
+      showToast('เลขประจำตัวนักเรียนใช้ได้เฉพาะอักษรอังกฤษ ตัวเลข จุด ขีดกลาง และขีดล่าง', 'error');
+      return;
+    }
+    email = `${identifierInput}@student.school.local`;
+  }
+
   showLoading('กำลังสมัครสมาชิก...');
 
   try {
@@ -365,6 +490,18 @@ async function handleStudentRegister(e) {
     if (error) throw error;
     if (!data.user) throw new Error('ไม่สามารถสร้างบัญชีผู้ใช้ได้');
 
+    el.formStudentRegister.reset();
+
+    // No session means Supabase "Confirm email" is ON. The profile row cannot
+    // be written without a session (RLS blocks anonymous writes), so stop here
+    // without throwing: the account exists and must not look like a failure.
+    if (!data.session) {
+      switchStudentSubTab('login');
+      el.studentLoginId.value = identifierInput;
+      showToast('สมัครสมาชิกสำเร็จ กรุณายืนยันอีเมลแล้วเข้าสู่ระบบอีกครั้ง', 'success');
+      return;
+    }
+
     const { error: profileError } = await supabaseClient
       .from('profiles')
       .upsert(
@@ -380,16 +517,8 @@ async function handleStudentRegister(e) {
 
     if (profileError) throw profileError;
 
-    el.formStudentRegister.reset();
+    await resolveSessionAndLoad(data.session);
     showToast('สมัครสมาชิกสำเร็จ ยินดีต้อนรับ!', 'success');
-
-    if (data.session) {
-      await resolveSessionAndLoad(data.session);
-    } else {
-      // Fallback if Supabase email confirmation is enabled
-      switchStudentSubTab('login');
-      el.studentLoginId.value = identifier;
-    }
   } catch (err) {
     console.error('Student register error:', err);
     showToast(translateAuthError(err), 'error');
@@ -659,11 +788,11 @@ function renderTeacherItems() {
 
     const subText = document.createElement('p');
     subText.className = 'text-xs text-slate-500 mt-0.5 truncate';
-    subText.textContent = `${item.category} • พบที่ ${item.found_location} (${formatThaiDate(item.found_date)})`;
+    subText.textContent = `${item.category || '-'} • พบที่ ${item.found_location || '-'} (${formatThaiDate(item.found_date)})`;
 
     const pickupText = document.createElement('p');
     pickupText.className = 'text-xs text-indigo-700 font-medium mt-0.5 truncate';
-    pickupText.textContent = `จุดรับคืน: ${item.pickup_location}`;
+    pickupText.textContent = `จุดรับคืน: ${item.pickup_location || '-'}`;
 
     titleWrap.appendChild(titleBtn);
     titleWrap.appendChild(subText);
@@ -801,7 +930,7 @@ async function handleImageSelected(e) {
 function resetImagePicker() {
   state.compressedImageBlob = null;
   el.itemImageInput.value = '';
-  el.itemImagePreview.src = '';
+  el.itemImagePreview.removeAttribute('src');
   el.itemImageMeta.textContent = '';
   el.imagePreviewBox.classList.add('hidden');
   el.imagePlaceholderBox.classList.remove('hidden');
@@ -837,6 +966,9 @@ async function handleAddItem(e) {
 
   showLoading('กำลังอัปโหลดรูปภาพและบันทึกข้อมูล...');
 
+  // Tracked so the uploaded file can be removed if the DB insert fails
+  let uploadedFileName = null;
+
   try {
     const fileName = `item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
 
@@ -849,6 +981,7 @@ async function handleAddItem(e) {
       });
 
     if (uploadError) throw uploadError;
+    uploadedFileName = fileName;
 
     const { data: publicUrlData } = supabaseClient.storage
       .from(STORAGE_BUCKET)
@@ -880,6 +1013,16 @@ async function handleAddItem(e) {
     showToast('บันทึกรายการของที่พบเรียบร้อยแล้ว', 'success');
   } catch (err) {
     console.error('Add item error:', err);
+
+    // Best-effort cleanup so a failed insert does not leave an orphan image
+    if (uploadedFileName) {
+      try {
+        await supabaseClient.storage.from(STORAGE_BUCKET).remove([uploadedFileName]);
+      } catch (cleanupErr) {
+        console.warn('Image cleanup failed:', cleanupErr);
+      }
+    }
+
     showToast(`บันทึกข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
   } finally {
     hideLoading();

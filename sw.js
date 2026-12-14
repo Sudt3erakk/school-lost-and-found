@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lost-found-v1';
+const CACHE_NAME = 'lost-found-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,29 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   // Skip Supabase API/Storage and external CDNs from app-shell cache intercept
   if (url.origin !== self.location.origin) return;
+
+  // Page navigations: network first, then the cached app shell
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put('./index.html', clone))
+              .catch(() => {});
+          }
+          return res;
+        })
+        .catch(async () => {
+          // Works for '/' and any other route that is not cached by exact URL
+          const cached = (await caches.match(event.request)) || (await caches.match('./index.html'));
+          return cached || Response.error();
+        })
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)
