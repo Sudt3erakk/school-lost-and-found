@@ -86,6 +86,14 @@
 
   <!-- ==================== AUTH VIEW ==================== -->
   <main id="auth-view" class="min-h-screen flex flex-col items-center justify-center p-4 py-8 safe-top safe-bottom">
+    <!-- Teacher registration entry (key icon) -->
+    <button id="btn-teacher-register" type="button" title="ลงทะเบียนสำหรับคุณครู" aria-label="ลงทะเบียนสำหรับคุณครู" class="key-fab">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 12v8m0-3h3" />
+      </svg>
+    </button>
+
     <div class="w-full max-w-md">
       <!-- Brand Card -->
       <div class="text-center mb-6">
@@ -453,6 +461,79 @@
         <button id="confirm-delete-btn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition-colors">
           ลบรายการ
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TEACHER REGISTER MODAL ==================== -->
+  <div id="teacher-register-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden animate-slide-up">
+      <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-100 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 shrink-0 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+            <svg class="w-4.5 h-4.5" style="width:18px;height:18px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 12v8m0-3h3" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-slate-900">ลงทะเบียนสำหรับคุณครู</h2>
+            <p id="teacher-reg-step-label" class="text-[11px] text-slate-500">ขั้นตอนที่ 1 จาก 2 — ยืนยันรหัสผ่านสำหรับครู</p>
+          </div>
+        </div>
+        <button id="teacher-reg-close" type="button" aria-label="ปิดหน้าต่าง"
+          class="w-8 h-8 shrink-0 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-5 py-5 overflow-y-auto safe-bottom">
+        <!-- Step 1: teacher invite code -->
+        <form id="form-teacher-code" class="space-y-3.5" novalidate>
+          <div>
+            <label for="teacher-reg-code" class="block text-xs font-medium text-slate-600 mb-1.5">รหัสผ่านสำหรับครู <span class="text-rose-500">*</span></label>
+            <input id="teacher-reg-code" type="password" required aria-required="true" autocomplete="off" placeholder="กรอกรหัสผ่านที่ได้รับจากผู้ดูแลระบบ"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm transition-all" />
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            เปิดเฉพาะคุณครูและผู้ดูแลระบบเท่านั้น หากไม่ทราบรหัส กรุณาติดต่อผู้ดูแลระบบของโรงเรียน
+          </p>
+          <button type="submit" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition-all">
+            ยืนยันรหัสผ่าน
+          </button>
+        </form>
+
+        <!-- Step 2: teacher account form -->
+        <form id="form-teacher-register" class="hidden space-y-3.5" novalidate>
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100 text-[11px] text-emerald-800">
+            ยืนยันรหัสผ่านถูกต้องแล้ว กรอกข้อมูลบัญชีครูเพื่อสร้างบัญชี
+          </div>
+          <div>
+            <label for="teacher-reg-id" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อผู้ใช้ครู <span class="text-rose-500">*</span></label>
+            <input id="teacher-reg-id" type="text" required aria-required="true" placeholder="เช่น teacher2"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+          </div>
+          <div>
+            <label for="teacher-reg-name" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อ - นามสกุลครู <span class="text-rose-500">*</span></label>
+            <input id="teacher-reg-name" type="text" required aria-required="true" placeholder="เช่น ครูสมชาย ใจดี"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+          </div>
+          <div>
+            <label for="teacher-reg-email" class="block text-xs font-medium text-slate-600 mb-1.5">อีเมล (ไม่บังคับ)</label>
+            <input id="teacher-reg-email" type="email" placeholder="เว้นว่างได้ ระบบจะสร้าง ชื่อผู้ใช้@school.local ให้"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+          </div>
+          <div>
+            <label for="teacher-reg-password" class="block text-xs font-medium text-slate-600 mb-1.5">รหัสผ่านบัญชี (อย่างน้อย 6 ตัวอักษร) <span class="text-rose-500">*</span></label>
+            <input id="teacher-reg-password" type="password" required aria-required="true" minlength="6" autocomplete="new-password" placeholder="ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+          </div>
+          <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all mt-1">
+            สมัครบัญชีครู
+          </button>
+        </form>
       </div>
     </div>
   </div>

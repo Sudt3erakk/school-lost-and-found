@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lost-found-v2';
+const CACHE_NAME = 'lost-found-v4';
 const ASSETS = [
   './',
   './index.html',

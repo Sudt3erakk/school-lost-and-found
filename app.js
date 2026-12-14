@@ -5,6 +5,9 @@
 const SUPABASE_URL = 'https://qoxikwuabozvnaodyzwy.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_4FPYj4n3BsP-iPfR610VmA_RJ7abBRc';
 const STORAGE_BUCKET = 'item-images';
+// Single source of truth for the teacher mailbox domain. Sign-up and login
+// must always use the same value, otherwise new teachers cannot log in.
+const TEACHER_EMAIL_DOMAIN = 'school.local';
 
 // ----------------------------------------------------------------------------
 // Fatal error screen (e.g. the Supabase CDN script failed to load)
@@ -82,7 +85,8 @@ const state = {
   },
   compressedImageBlob: null,
   pendingDeleteItem: null,
-  deferredInstallPrompt: null
+  deferredInstallPrompt: null,
+  teacherInviteCode: null
 };
 
 // DOM References
@@ -165,7 +169,19 @@ const el = {
   confirmModal: document.getElementById('confirm-modal'),
   confirmModalDesc: document.getElementById('confirm-modal-desc'),
   confirmCancelBtn: document.getElementById('confirm-cancel-btn'),
-  confirmDeleteBtn: document.getElementById('confirm-delete-btn')
+  confirmDeleteBtn: document.getElementById('confirm-delete-btn'),
+
+  btnTeacherRegister: document.getElementById('btn-teacher-register'),
+  teacherRegisterModal: document.getElementById('teacher-register-modal'),
+  teacherRegClose: document.getElementById('teacher-reg-close'),
+  teacherRegStepLabel: document.getElementById('teacher-reg-step-label'),
+  formTeacherCode: document.getElementById('form-teacher-code'),
+  teacherRegCode: document.getElementById('teacher-reg-code'),
+  formTeacherRegister: document.getElementById('form-teacher-register'),
+  teacherRegId: document.getElementById('teacher-reg-id'),
+  teacherRegName: document.getElementById('teacher-reg-name'),
+  teacherRegEmail: document.getElementById('teacher-reg-email'),
+  teacherRegPassword: document.getElementById('teacher-reg-password')
 };
 
 // ============================================================================
@@ -274,6 +290,12 @@ function translateAuthError(error) {
   if (msg.includes('invalid email')) {
     return 'รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบเลขประจำตัวหรืออีเมลที่กรอก';
   }
+  if (msg.includes('invalid_teacher_code')) {
+    return 'รหัสผ่านสำหรับครูไม่ถูกต้อง กรุณาตรวจสอบหรือติดต่อผู้ดูแลระบบ';
+  }
+  if (msg.includes('not_authenticated')) {
+    return 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่แล้วลองอีกครั้ง';
+  }
   return error?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อระบบ';
 }
 
@@ -359,6 +381,9 @@ async function fetchUserProfile(userId) {
 async function createProfileFromMetadata(user) {
   const meta = user?.user_metadata || {};
 
+  // Teacher profiles must come from register_teacher_profile (invite code RPC)
+  if (meta.role === 'teacher') return null;
+
   // Only rebuild the profile for accounts made by the app sign-up form, which
   // always writes identifier and role into the metadata. Teacher accounts made
   // from the Supabase Dashboard have neither, so they are left untouched and
@@ -411,6 +436,32 @@ async function resolveSessionAndLoad(session) {
     // No profile row yet: this happens when Supabase "Confirm email" was ON at
     // sign-up, so the row could not be written without a session. Rebuild it
     // from the sign-up metadata instead of signing the user out.
+    if (!profile) {
+      // A teacher that signed up while "Confirm email" was ON left the invite
+      // code on this device. Use it now so the teacher role is granted by the
+      // server-side RPC instead of being guessed on the client.
+      let pendingCode = null;
+      try {
+        pendingCode = localStorage.getItem('pendingTeacherCode');
+      } catch (storageErr) {
+        pendingCode = null;
+      }
+
+      if (pendingCode) {
+        try {
+          profile = await registerTeacherProfile(pendingCode, null, null);
+          try {
+            localStorage.removeItem('pendingTeacherCode');
+          } catch (storageErr) {
+            console.warn('Could not clear pending teacher code:', storageErr);
+          }
+          showToast('ยืนยันสิทธิ์ครูให้บัญชีนี้แล้ว', 'success');
+        } catch (teacherErr) {
+          console.warn('Pending teacher code rejected:', teacherErr);
+        }
+      }
+    }
+
     if (!profile) {
       profile = await createProfileFromMetadata(session.user);
       if (profile) {
@@ -556,10 +607,23 @@ async function handleStudentLogin(e) {
   }
 }
 
+// Same normalization for sign-up and login: trim, lower-case and drop a
+// duplicated domain suffix (e.g. "teacher2@school.local" typed twice).
+function normalizeTeacherIdentifier(value) {
+  let raw = String(value || '').trim().toLowerCase().replace(/\s+/g, '');
+  const at = raw.indexOf('@');
+
+  if (at === -1) return raw;
+
+  const local = raw.slice(0, at);
+  const domain = raw.slice(at + 1);
+  return domain ? `${local}@${domain}` : local;
+}
+
 async function handleTeacherLogin(e) {
   e.preventDefault();
 
-  const rawInput = el.teacherLoginId.value.trim();
+  const rawInput = normalizeTeacherIdentifier(el.teacherLoginId.value);
   const password = el.teacherLoginPassword.value;
 
   if (!rawInput || !password) {
@@ -567,7 +631,7 @@ async function handleTeacherLogin(e) {
     return;
   }
 
-  const email = rawInput.includes('@') ? rawInput : `${rawInput}@school.local`;
+  const email = rawInput.includes('@') ? rawInput : `${rawInput}@${TEACHER_EMAIL_DOMAIN}`;
   showLoading('กำลังเข้าสู่ระบบครู...');
 
   try {
@@ -1134,6 +1198,185 @@ function closeDeleteConfirmModal() {
 }
 
 // ============================================================================
+// Teacher Self-Registration (protected by a server-side invite code)
+// ============================================================================
+
+function showTeacherRegisterStep(step) {
+  const isStepOne = step === 1;
+  el.formTeacherCode.classList.toggle('hidden', !isStepOne);
+  el.formTeacherRegister.classList.toggle('hidden', isStepOne);
+  el.teacherRegStepLabel.textContent = isStepOne
+    ? 'ขั้นตอนที่ 1 จาก 2 — ยืนยันรหัสผ่านสำหรับครู'
+    : 'ขั้นตอนที่ 2 จาก 2 — กรอกข้อมูลบัญชีครู';
+}
+
+function openTeacherRegisterModal() {
+  state.teacherInviteCode = null;
+  el.teacherRegCode.value = '';
+  el.formTeacherRegister.reset();
+  showTeacherRegisterStep(1);
+  el.teacherRegisterModal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+  el.teacherRegCode.focus();
+}
+
+function closeTeacherRegisterModal() {
+  el.teacherRegisterModal.classList.add('hidden');
+  document.body.classList.remove('overflow-hidden');
+  el.teacherRegCode.value = '';
+  el.teacherRegPassword.value = '';
+  showTeacherRegisterStep(1);
+}
+
+async function registerTeacherProfile(code, identifier, fullName) {
+  const { data, error } = await supabaseClient.rpc('register_teacher_profile', {
+    p_code: code,
+    p_identifier: identifier || null,
+    p_full_name: fullName || null
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+async function handleTeacherCodeSubmit(e) {
+  e.preventDefault();
+
+  const code = el.teacherRegCode.value.trim();
+  if (!code) {
+    showToast('กรุณากรอกรหัสผ่านสำหรับครู', 'error');
+    return;
+  }
+
+  showLoading('กำลังตรวจสอบรหัสผ่าน...');
+
+  try {
+    const { data, error } = await supabaseClient.rpc('verify_teacher_code', { p_code: code });
+    if (error) throw error;
+
+    if (data !== true) {
+      el.teacherRegCode.value = '';
+      el.teacherRegCode.focus();
+      showToast('รหัสผ่านสำหรับครูไม่ถูกต้อง กรุณาตรวจสอบหรือติดต่อผู้ดูแลระบบ', 'error');
+      return;
+    }
+
+    state.teacherInviteCode = code;
+    el.teacherRegPassword.value = '';
+    showTeacherRegisterStep(2);
+    showToast('ยืนยันรหัสผ่านถูกต้อง กรอกข้อมูลบัญชีครูได้เลย', 'success');
+    el.teacherRegId.focus();
+  } catch (err) {
+    console.error('Teacher code check error:', err);
+    showToast(`ตรวจสอบรหัสผ่านไม่สำเร็จ: ${translateAuthError(err)}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function handleTeacherRegister(e) {
+  e.preventDefault();
+
+  if (!state.teacherInviteCode) {
+    showTeacherRegisterStep(1);
+    showToast('กรุณายืนยันรหัสผ่านสำหรับครูก่อน', 'error');
+    return;
+  }
+
+  const identifierInput = el.teacherRegId.value.trim();
+  const fullName = el.teacherRegName.value.trim();
+  const emailInput = el.teacherRegEmail.value.trim();
+  const password = el.teacherRegPassword.value;
+
+  if (!identifierInput || !fullName) {
+    showToast('กรุณากรอกชื่อผู้ใช้และชื่อ-นามสกุลครู', 'error');
+    return;
+  }
+  if (password.length < 6) {
+    showToast('รหัสผ่านบัญชีต้องมีอย่างน้อย 6 ตัวอักษร', 'error');
+    return;
+  }
+
+  // A typed email wins; otherwise build <identifier>@<TEACHER_EMAIL_DOMAIN>
+  // Normalize exactly like the login form does
+  const normalizedInput = normalizeTeacherIdentifier(identifierInput);
+  const normalizedEmail = emailInput ? normalizeTeacherIdentifier(emailInput) : '';
+
+  let email = normalizedEmail;
+  if (!email && normalizedInput.includes('@')) email = normalizedInput;
+
+  let identifier = normalizedInput.includes('@')
+    ? normalizedInput.split('@')[0]
+    : normalizedInput;
+  identifier = identifier.trim().toLowerCase();
+
+  if (!/^[A-Za-z0-9._-]+$/.test(identifier)) {
+    showToast('ชื่อผู้ใช้ครูใช้ได้เฉพาะอักษรอังกฤษ ตัวเลข จุด ขีดกลาง และขีดล่าง', 'error');
+    return;
+  }
+
+  if (email) {
+    email = email.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showToast('รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'error');
+      return;
+    }
+  } else {
+    email = `${identifier}@${TEACHER_EMAIL_DOMAIN}`;
+  }
+
+  showLoading('กำลังสมัครบัญชีครู...');
+
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          identifier,
+          full_name: fullName,
+          classroom: null,
+          role: 'teacher'
+        }
+      }
+    });
+
+    if (error) throw error;
+    if (!data.user) throw new Error('ไม่สามารถสร้างบัญชีผู้ใช้ได้');
+
+    el.formTeacherRegister.reset();
+
+    // No session means "Confirm email" is ON. Keep the invite code on this
+    // device only; resolveSessionAndLoad() finishes the job after login.
+    if (!data.session) {
+      try {
+        localStorage.setItem('pendingTeacherCode', state.teacherInviteCode);
+      } catch (storageErr) {
+        console.warn('Could not store pending teacher code:', storageErr);
+      }
+      closeTeacherRegisterModal();
+      switchRoleTab('teacher');
+      el.teacherLoginId.value = identifier;
+      showToast('สมัครบัญชีครูสำเร็จ กรุณายืนยันอีเมลแล้วเข้าสู่ระบบ ระบบจะให้สิทธิ์ครูโดยอัตโนมัติ', 'success');
+      return;
+    }
+
+    // Let the server grant the teacher role (RLS blocks a client-side change)
+    await registerTeacherProfile(state.teacherInviteCode, identifier, fullName);
+    state.teacherInviteCode = null;
+    closeTeacherRegisterModal();
+
+    await resolveSessionAndLoad(data.session);
+    showToast('สมัครบัญชีครูสำเร็จ ยินดีต้อนรับ!', 'success');
+  } catch (err) {
+    console.error('Teacher register error:', err);
+    showToast(translateAuthError(err), 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+// ============================================================================
 // PWA Service Worker & Install Prompt
 // ============================================================================
 
@@ -1240,10 +1483,20 @@ function bindEvents() {
     if (e.target === el.confirmModal) closeDeleteConfirmModal();
   });
 
+  // Teacher self-registration modal
+  el.btnTeacherRegister.addEventListener('click', openTeacherRegisterModal);
+  el.teacherRegClose.addEventListener('click', closeTeacherRegisterModal);
+  el.teacherRegisterModal.addEventListener('click', (e) => {
+    if (e.target === el.teacherRegisterModal) closeTeacherRegisterModal();
+  });
+  el.formTeacherCode.addEventListener('submit', handleTeacherCodeSubmit);
+  el.formTeacherRegister.addEventListener('submit', handleTeacherRegister);
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeDetailModal();
       closeDeleteConfirmModal();
+      closeTeacherRegisterModal();
     }
   });
 }
