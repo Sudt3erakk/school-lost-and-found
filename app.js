@@ -125,6 +125,8 @@ const el = {
   btnNavReportLabel: document.getElementById('btn-nav-report-label'),
   btnRefresh: document.getElementById('btn-refresh'),
   btnLogout: document.getElementById('btn-logout'),
+  btnThemeToggle: document.getElementById('btn-theme-toggle'),
+  btnThemeToggleAuth: document.getElementById('btn-theme-toggle-auth'),
 
   authView: document.getElementById('auth-view'),
   tabRoleStudent: document.getElementById('tab-role-student'),
@@ -2849,6 +2851,9 @@ function bindEvents() {
   el.formTeacherLogin.addEventListener('submit', handleTeacherLogin);
 
   // Header actions
+  [el.btnThemeToggle, el.btnThemeToggleAuth].forEach((btn) => {
+    if (btn) btn.addEventListener('click', toggleTheme);
+  });
   el.btnLogout.addEventListener('click', handleLogout);
   el.btnRefresh.addEventListener('click', () => {
     if (state.currentView === 'students') {
@@ -3055,7 +3060,60 @@ function bindEvents() {
   });
 }
 
+// ---------------- Theme (light / dark) ----------------
+
+const THEME_STORAGE_KEY = 'findu_theme';
+
+function getSystemTheme() {
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function getSavedTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'dark' || saved === 'light' ? saved : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('[data-theme-icon]').forEach((icon) => {
+    const isSun = icon.getAttribute('data-theme-icon') === 'sun';
+    icon.classList.toggle('hidden', isSun ? t !== 'dark' : t === 'dark');
+  });
+  const label = t === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด';
+  document.querySelectorAll('.theme-toggle-btn').forEach((btn) => {
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+  });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#12101c' : '#6d34c9');
+}
+
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch (e) {}
+  applyTheme(next);
+}
+
+function initTheme() {
+  applyTheme(getSavedTheme() || document.documentElement.getAttribute('data-theme') || getSystemTheme());
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemChange = (e) => {
+      if (!getSavedTheme()) applyTheme(e.matches ? 'dark' : 'light');
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onSystemChange);
+  }
+}
+
 async function initApp() {
+  initTheme();
   bindEvents();
   initPWA();
   el.itemFoundDate.value = getTodayDateString();
