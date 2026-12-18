@@ -2317,21 +2317,20 @@ function bindEvents() {
 
   // Teacher self-registration modal
   el.btnTeacherRegister.addEventListener('click', openTeacherRegisterModal);
+  // Close only with the X button: a stray backdrop click while typing must not
+  // discard the step 2 form.
   el.teacherRegClose.addEventListener('click', closeTeacherRegisterModal);
-  el.teacherRegisterModal.addEventListener('click', (e) => {
-    if (e.target === el.teacherRegisterModal) closeTeacherRegisterModal();
-  });
   el.formTeacherCode.addEventListener('submit', handleTeacherCodeSubmit);
   el.formTeacherRegister.addEventListener('submit', handleTeacherRegister);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closePhotoModal();
-      closeDetailModal();
-      closeReturnModal();
-      closeConfirmModal();
-      closeTeacherRegisterModal();
-    }
+    if (e.key !== 'Escape') return;
+    // Escape must not close the teacher registration modal while typing.
+    if (!el.teacherRegisterModal.classList.contains('hidden')) return;
+    closePhotoModal();
+    closeDetailModal();
+    closeReturnModal();
+    closeConfirmModal();
   });
 }
 
