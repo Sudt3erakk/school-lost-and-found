@@ -668,7 +668,7 @@ async function handleStudentRegister(e) {
       showToast('เลขประจำตัวนักเรียนใช้ได้เฉพาะอักษรอังกฤษ ตัวเลข จุด ขีดกลาง และขีดล่าง', 'error');
       return;
     }
-    email = `${identifierInput}@student.school.local`;
+    email = `${identifierInput}@mpnsch.info`;
   }
 
   showLoading('กำลังสมัครสมาชิก...');
@@ -738,7 +738,7 @@ async function handleStudentLogin(e) {
     return;
   }
 
-  const email = identifier.includes('@') ? identifier : `${identifier}@student.school.local`;
+  const email = identifier.includes('@') ? identifier : `${identifier}@mpnsch.info`;
   showLoading('กำลังเข้าสู่ระบบ...');
 
   try {
