@@ -93,6 +93,11 @@ const state = {
     search: '',
     grad: 'all'
   },
+  reportFilters: {
+    year: '',
+    status: 'all'
+  },
+  reportPage: 1,
   pendingPromote: null,
   editingClassroomId: null,
   resettingPasswordId: null,
@@ -116,6 +121,8 @@ const el = {
   headerUserInfo: document.getElementById('header-user-info'),
   btnNavStudents: document.getElementById('btn-nav-students'),
   btnNavStudentsLabel: document.getElementById('btn-nav-students-label'),
+  btnNavReport: document.getElementById('btn-nav-report'),
+  btnNavReportLabel: document.getElementById('btn-nav-report-label'),
   btnRefresh: document.getElementById('btn-refresh'),
   btnLogout: document.getElementById('btn-logout'),
 
@@ -196,6 +203,23 @@ const el = {
   managePromoteHint: document.getElementById('manage-promote-hint'),
   managePromoteBtn: document.getElementById('manage-promote-btn'),
 
+  reportView: document.getElementById('report-view'),
+  btnReportBack: document.getElementById('btn-report-back'),
+  reportSubtitle: document.getElementById('report-subtitle'),
+  reportYearFilter: document.getElementById('report-year-filter'),
+  reportStatusFilter: document.getElementById('report-status-filter'),
+  reportStatTotal: document.getElementById('report-stat-total'),
+  reportStatClaimed: document.getElementById('report-stat-claimed'),
+  reportStatAvailable: document.getElementById('report-stat-available'),
+  reportTableTitle: document.getElementById('report-table-title'),
+  reportTableBody: document.getElementById('report-table-body'),
+  reportPrevBtn: document.getElementById('report-prev-btn'),
+  reportNextBtn: document.getElementById('report-next-btn'),
+  reportPageInfo: document.getElementById('report-page-info'),
+  reportPrintArea: document.getElementById('report-print-area'),
+  btnReportExcel: document.getElementById('btn-report-excel'),
+  btnReportPrint: document.getElementById('btn-report-print'),
+
   detailModal: document.getElementById('detail-modal'),
   modalCloseBtn: document.getElementById('modal-close-btn'),
   modalImage: document.getElementById('modal-image'),
@@ -223,6 +247,7 @@ const el = {
   returnCloseBtn: document.getElementById('return-close-btn'),
   formReturnItem: document.getElementById('form-return-item'),
   returnReceiverName: document.getElementById('return-receiver-name'),
+  returnDateInput: document.getElementById('return-date-input'),
   returnReceiverImageInput: document.getElementById('return-receiver-image-input'),
   returnReceiverPlaceholderBox: document.getElementById('return-receiver-placeholder-box'),
   returnReceiverPreviewBox: document.getElementById('return-receiver-preview-box'),
@@ -496,6 +521,7 @@ function showAuthView() {
   el.studentView.classList.add('hidden');
   el.teacherView.classList.add('hidden');
   el.manageView.classList.add('hidden');
+  el.reportView.classList.add('hidden');
   el.authView.classList.remove('hidden');
 }
 
@@ -513,9 +539,12 @@ function showDashboardForRole(profile) {
     el.headerUserInfo.textContent = profile.full_name || profile.identifier || 'ผู้ใช้งาน';
     el.studentView.classList.add('hidden');
     el.manageView.classList.add('hidden');
+    el.reportView.classList.add('hidden');
     el.teacherView.classList.remove('hidden');
     el.btnNavStudents.classList.remove('hidden');
     el.btnNavStudentsLabel.textContent = 'นักเรียน';
+    el.btnNavReport.classList.remove('hidden');
+    el.btnNavReportLabel.textContent = 'สรุปรายปี';
     state.currentView = 'items';
   } else {
     const roomPart = profile.classroom ? ` • ${profile.classroom}` : '';
@@ -523,8 +552,10 @@ function showDashboardForRole(profile) {
     el.headerUserInfo.textContent = `${profile.full_name || 'นักเรียน'}${idPart}${roomPart}`;
     el.teacherView.classList.add('hidden');
     el.manageView.classList.add('hidden');
+    el.reportView.classList.add('hidden');
     el.studentView.classList.remove('hidden');
     el.btnNavStudents.classList.add('hidden');
+    el.btnNavReport.classList.add('hidden');
     state.currentView = 'items';
   }
 }
@@ -535,15 +566,34 @@ function switchMainView(view) {
   if (view === 'students') {
     state.currentView = 'students';
     el.teacherView.classList.add('hidden');
+    el.reportView.classList.add('hidden');
     el.manageView.classList.remove('hidden');
     el.btnNavStudentsLabel.textContent = 'ของหาย';
+    el.btnNavReportLabel.textContent = 'สรุปรายปี';
     renderManageNote();
     loadProfiles();
+  } else if (view === 'report') {
+    state.currentView = 'report';
+    el.teacherView.classList.add('hidden');
+    el.manageView.classList.add('hidden');
+    el.reportView.classList.remove('hidden');
+    el.btnNavStudentsLabel.textContent = 'นักเรียน';
+    el.btnNavReportLabel.textContent = 'ของหาย';
+    state.reportFilters.status = el.reportStatusFilter.value;
+    // Always reload fresh items and creator names when the report opens
+    renderReport();
+    loadItems(true)
+      .then(() => loadProfiles(true))
+      .then(() => {
+        if (state.currentView === 'report') renderReport();
+      });
   } else {
     state.currentView = 'items';
     el.manageView.classList.add('hidden');
+    el.reportView.classList.add('hidden');
     el.teacherView.classList.remove('hidden');
     el.btnNavStudentsLabel.textContent = 'นักเรียน';
+    el.btnNavReportLabel.textContent = 'สรุปรายปี';
   }
 }
 
@@ -856,7 +906,7 @@ async function handleLogout() {
 // Data Loading & Rendering
 // ============================================================================
 
-const ITEM_COLUMNS = 'id, item_no, title, category, found_location, found_date, pickup_location, image_url, status, created_by, created_at, reporter_name, reporter_photo_url, receiver_name, receiver_photo_url';
+const ITEM_COLUMNS = 'id, item_no, title, category, found_location, found_date, pickup_location, image_url, status, created_by, created_at, reporter_name, reporter_photo_url, receiver_name, receiver_photo_url, returned_date';
 
 async function loadItems(silent = false) {
   if (!silent) showLoading('กำลังโหลดรายการสิ่งของ...');
@@ -1493,6 +1543,7 @@ function openReturnModal(item) {
   const seq = formatSeq(item.item_no);
   el.returnItemLabel.textContent = `${seq ? seq + ' • ' : ''}${item.title || ''}`;
   el.returnReceiverName.value = item.receiver_name || '';
+  el.returnDateInput.value = item.returned_date || (isEdit ? '' : getTodayDateString());
 
   // Reset the receiver photo picker
   state.receiverPhotoBlob = null;
@@ -1553,12 +1604,15 @@ async function handleReturnSubmit(e) {
       receiverPhotoUrl = newUpload.url;
     }
 
+    const returnedDate = el.returnDateInput.value || null;
+
     const { error } = await supabaseClient
       .from('items')
       .update({
         status: 'claimed',
         receiver_name: receiverName,
-        receiver_photo_url: receiverPhotoUrl
+        receiver_photo_url: receiverPhotoUrl,
+        returned_date: returnedDate
       })
       .eq('id', item.id);
 
@@ -1594,7 +1648,8 @@ async function handleRevertToAvailable(item) {
       .update({
         status: 'available',
         receiver_name: null,
-        receiver_photo_url: null
+        receiver_photo_url: null,
+        returned_date: null
       })
       .eq('id', item.id);
 
@@ -2485,6 +2540,299 @@ function initPWA() {
 }
 
 // ============================================================================
+// Annual Report (สรุปผลรายปี) — teacher / staff / admin only
+// ============================================================================
+
+const REPORT_PAGE_SIZE = 16;
+const THAI_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const REPORT_HEADERS = ['ลำดับ', 'วัน/เดือน/ปี', 'รายการนำส่ง', 'ผู้นำส่ง', 'ผู้รับคืน (ว/ด/ป)', 'ผู้บันทึก', 'หมายเหตุ'];
+const REPORT_COL_WIDTHS = ['6%', '12%', '28%', '13%', '17%', '12%', '12%'];
+
+function parseDateParts(dateStr) {
+  if (!dateStr) return null;
+  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return null;
+  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+}
+
+function formatThaiShortDate(dateStr) {
+  const p = parseDateParts(dateStr);
+  if (!p) return dateStr || '';
+  return `${p.d} ${THAI_MONTHS_SHORT[p.m - 1]} ${p.y + 543}`;
+}
+
+function thaiYearOf(dateStr) {
+  const p = parseDateParts(dateStr);
+  return p ? String(p.y + 543) : null;
+}
+
+function canViewReports() {
+  return canManageItems();
+}
+
+function getReportYearOf(item) {
+  return thaiYearOf(item.found_date) || thaiYearOf(item.created_at) || '';
+}
+
+function getCreatorName(createdBy) {
+  if (!createdBy) return '';
+  const p = state.profiles.find((x) => x.id === createdBy);
+  return p ? (p.full_name || p.identifier || '') : '';
+}
+
+function getReportYearItems(year) {
+  return state.items.filter((item) => getReportYearOf(item) === year);
+}
+
+function getReportFilteredItems(year, status) {
+  return state.items
+    .filter((item) => getReportYearOf(item) === year && (status === 'all' || item.status === status))
+    .sort((a, b) => {
+      const an = a.item_no === null || a.item_no === undefined ? Number.MAX_SAFE_INTEGER : Number(a.item_no);
+      const bn = b.item_no === null || b.item_no === undefined ? Number.MAX_SAFE_INTEGER : Number(b.item_no);
+      return an - bn;
+    });
+}
+
+// Receiver cell: name on the first line, return date (ว/ด/ป) on the second line.
+// When an item is returned but has no saved date yet, say so clearly.
+function reportReceiverCell(item) {
+  const name = item.receiver_name || '';
+  const dateText = item.returned_date ? formatThaiShortDate(item.returned_date) : '';
+  const lines = [];
+  if (name) lines.push(name);
+  if (dateText) {
+    lines.push(dateText);
+  } else if (name || item.status === 'claimed') {
+    lines.push('ไม่ระบุวันที่');
+  }
+  return lines.join('\n');
+}
+
+function reportRowValues(item) {
+  const titleParts = [item.title || ''];
+  if (item.found_location) titleParts.push(`พบที่ ${item.found_location}`);
+  return [
+    item.item_no === null || item.item_no === undefined ? '' : String(item.item_no),
+    formatThaiShortDate(item.found_date),
+    titleParts.filter(Boolean).join('\n'),
+    item.reporter_name || '',
+    reportReceiverCell(item),
+    getCreatorName(item.created_by),
+    item.status === 'claimed' ? 'รับคืนแล้ว' : ''
+  ];
+}
+
+function populateReportYearFilter() {
+  const years = Array.from(new Set(state.items.map(getReportYearOf).filter(Boolean)))
+    .sort((a, b) => Number(b) - Number(a));
+  const current = state.reportFilters.year;
+  if (!current || !years.includes(current)) {
+    state.reportFilters.year = years[0] || '';
+  }
+
+  el.reportYearFilter.innerHTML = '';
+  if (years.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'ยังไม่มีข้อมูล';
+    el.reportYearFilter.appendChild(opt);
+    return;
+  }
+  years.forEach((y) => {
+    const opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = `พ.ศ. ${y}`;
+    el.reportYearFilter.appendChild(opt);
+  });
+  el.reportYearFilter.value = state.reportFilters.year;
+}
+
+function renderReportPageTable(items, page) {
+  el.reportTableBody.innerHTML = '';
+  const fragment = document.createDocumentFragment();
+  const start = (page - 1) * REPORT_PAGE_SIZE;
+
+  for (let i = 0; i < REPORT_PAGE_SIZE; i++) {
+    const item = items[start + i];
+    const tr = document.createElement('tr');
+    if (item) {
+      tr.className = 'report-row';
+      reportRowValues(item).forEach((value) => {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+      });
+    } else {
+      tr.className = 'report-row report-row-empty';
+      for (let c = 0; c < REPORT_HEADERS.length; c++) {
+        const td = document.createElement('td');
+        td.textContent = '';
+        tr.appendChild(td);
+      }
+    }
+    fragment.appendChild(tr);
+  }
+  el.reportTableBody.appendChild(fragment);
+}
+
+function buildReportPrintArea(items, yearLabel) {
+  el.reportPrintArea.innerHTML = '';
+  const totalPages = Math.max(1, Math.ceil(items.length / REPORT_PAGE_SIZE));
+
+  for (let p = 0; p < totalPages; p++) {
+    const pageDiv = document.createElement('div');
+    pageDiv.className = 'report-print-page';
+
+    const title = document.createElement('h1');
+    title.className = 'report-print-title';
+    title.textContent = `กิจกรรมของหายได้คืน ประจำปี ${yearLabel}`;
+    pageDiv.appendChild(title);
+
+    const table = document.createElement('table');
+    table.className = 'report-print-table';
+
+    const colgroup = document.createElement('colgroup');
+    REPORT_COL_WIDTHS.forEach((w) => {
+      const col = document.createElement('col');
+      col.style.width = w;
+      colgroup.appendChild(col);
+    });
+    table.appendChild(colgroup);
+
+    const thead = document.createElement('thead');
+    const headTr = document.createElement('tr');
+    REPORT_HEADERS.forEach((h) => {
+      const th = document.createElement('th');
+      th.textContent = h;
+      headTr.appendChild(th);
+    });
+    thead.appendChild(headTr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    const start = p * REPORT_PAGE_SIZE;
+    for (let i = 0; i < REPORT_PAGE_SIZE; i++) {
+      const item = items[start + i];
+      const tr = document.createElement('tr');
+      if (item) {
+        reportRowValues(item).forEach((value) => {
+          const td = document.createElement('td');
+          td.textContent = value;
+          tr.appendChild(td);
+        });
+      } else {
+        for (let c = 0; c < REPORT_HEADERS.length; c++) {
+          tr.appendChild(document.createElement('td'));
+        }
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    pageDiv.appendChild(table);
+
+    const footer = document.createElement('div');
+    footer.className = 'report-print-footer';
+    footer.textContent = `หน้า ${p + 1} / ${totalPages}`;
+    pageDiv.appendChild(footer);
+
+    el.reportPrintArea.appendChild(pageDiv);
+  }
+}
+
+function renderReport() {
+  if (!canViewReports()) return;
+  populateReportYearFilter();
+
+  const year = state.reportFilters.year;
+  const status = state.reportFilters.status;
+  const yearItems = year ? getReportYearItems(year) : [];
+  const totalCount = yearItems.length;
+  const claimedCount = yearItems.filter((i) => i.status === 'claimed').length;
+
+  el.reportStatTotal.textContent = String(totalCount);
+  el.reportStatClaimed.textContent = String(claimedCount);
+  el.reportStatAvailable.textContent = String(totalCount - claimedCount);
+
+  const yearLabel = year ? `พ.ศ. ${year}` : '—';
+  el.reportTableTitle.textContent = `กิจกรรมของหายได้คืน ประจำปี ${yearLabel}`;
+  el.reportSubtitle.textContent = `กิจกรรมของหายได้คืน ประจำปี ${yearLabel}`;
+
+  const filtered = year ? getReportFilteredItems(year, status) : [];
+  const totalPages = Math.max(1, Math.ceil(filtered.length / REPORT_PAGE_SIZE));
+  if (state.reportPage > totalPages) state.reportPage = totalPages;
+  if (state.reportPage < 1) state.reportPage = 1;
+
+  renderReportPageTable(filtered, state.reportPage);
+  el.reportPageInfo.textContent = `หน้า ${state.reportPage} จาก ${totalPages}`;
+  el.reportPrevBtn.disabled = state.reportPage <= 1;
+  el.reportNextBtn.disabled = state.reportPage >= totalPages;
+
+  buildReportPrintArea(filtered, yearLabel);
+}
+
+function exportReportExcel() {
+  const year = state.reportFilters.year;
+  if (!year) {
+    showToast('ยังไม่มีข้อมูลสำหรับส่งออก', 'info');
+    return;
+  }
+  const filtered = getReportFilteredItems(year, state.reportFilters.status);
+  if (filtered.length === 0) {
+    showToast('ไม่มีรายการในตัวกรองที่เลือก', 'info');
+    return;
+  }
+
+  const title = `กิจกรรมของหายได้คืน ประจำปี พ.ศ. ${year}`;
+  const rows = filtered.map((item) => reportRowValues(item).map((v) => v.replace(/\n/g, ' ')));
+  const fileName = `FINDU_Report_${year}`;
+
+  if (window.XLSX && window.XLSX.utils) {
+    const aoa = [[title], REPORT_HEADERS, ...rows];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: REPORT_HEADERS.length - 1 } }];
+    ws['!cols'] = [
+      { wch: 7 },
+      { wch: 14 },
+      { wch: 38 },
+      { wch: 18 },
+      { wch: 22 },
+      { wch: 18 },
+      { wch: 14 }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `สรุปปี ${year}`);
+    XLSX.writeFile(wb, `${fileName}.xlsx`);
+    showToast(`ดาวน์โหลด ${fileName}.xlsx แล้ว`, 'success');
+    return;
+  }
+
+  // Fallback when the SheetJS CDN is unavailable: CSV with UTF-8 BOM
+  const escapeCsv = (v) => {
+    const s = String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csvLines = [
+    [title].map(escapeCsv).join(','),
+    REPORT_HEADERS.map(escapeCsv).join(',')
+  ];
+  rows.forEach((r) => csvLines.push(r.map(escapeCsv).join(',')));
+
+  const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${fileName}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`ดาวน์โหลด ${fileName}.csv แล้ว (ไม่พบไลบรารี Excel)`, 'success');
+}
+
+// ============================================================================
 // Event Listeners & Initialization
 // ============================================================================
 
@@ -2505,6 +2853,10 @@ function bindEvents() {
   el.btnRefresh.addEventListener('click', () => {
     if (state.currentView === 'students') {
       loadProfiles();
+    } else if (state.currentView === 'report') {
+      loadItems(true).then(() => {
+        if (state.currentView === 'report') renderReport();
+      });
     } else {
       loadItems();
     }
@@ -2513,6 +2865,32 @@ function bindEvents() {
     switchMainView(state.currentView === 'students' ? 'items' : 'students');
   });
   el.btnManageBack.addEventListener('click', () => switchMainView('items'));
+  el.btnNavReport.addEventListener('click', () => {
+    switchMainView(state.currentView === 'report' ? 'items' : 'report');
+  });
+  el.btnReportBack.addEventListener('click', () => switchMainView('items'));
+
+  // Annual report filters, pagination & export
+  el.reportYearFilter.addEventListener('change', (e) => {
+    state.reportFilters.year = e.target.value;
+    state.reportPage = 1;
+    renderReport();
+  });
+  el.reportStatusFilter.addEventListener('change', (e) => {
+    state.reportFilters.status = e.target.value;
+    state.reportPage = 1;
+    renderReport();
+  });
+  el.reportPrevBtn.addEventListener('click', () => {
+    state.reportPage = Math.max(1, state.reportPage - 1);
+    renderReport();
+  });
+  el.reportNextBtn.addEventListener('click', () => {
+    state.reportPage += 1;
+    renderReport();
+  });
+  el.btnReportExcel.addEventListener('click', exportReportExcel);
+  el.btnReportPrint.addEventListener('click', () => window.print());
 
   // Student filters
   el.studentSearchInput.addEventListener('input', (e) => {

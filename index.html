@@ -85,6 +85,12 @@
           </svg>
           <span id="btn-nav-students-label">นักเรียน</span>
         </button>
+        <button id="btn-nav-report" type="button" class="hidden items-center gap-1.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m3 6V7m3 10v-4M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z" />
+          </svg>
+          <span id="btn-nav-report-label">สรุปรายปี</span>
+        </button>
         <button id="btn-refresh" type="button" title="รีเฟรชข้อมูล" aria-label="รีเฟรชข้อมูล" class="p-2 rounded-2xl text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -512,6 +518,95 @@
     </div>
   </main>
 
+  <!-- ==================== ANNUAL REPORT VIEW (teacher / staff / admin) ==================== -->
+  <main id="report-view" class="hidden max-w-6xl mx-auto px-4 py-5 pb-12 safe-bottom">
+    <div class="flex items-center gap-3 mb-4">
+      <button id="btn-report-back" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-brand-700 bg-white border border-brand-100 hover:bg-brand-50 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        กลับหน้าของหาย
+      </button>
+      <div class="min-w-0">
+        <h2 class="text-base sm:text-lg font-bold text-brand-800">สรุปผลรายปี</h2>
+        <p id="report-subtitle" class="text-xs text-slate-500">กิจกรรมของหายได้คืน</p>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-3xl border border-brand-100 p-4 sm:p-5 shadow-sm shadow-brand-100/50 space-y-4">
+      <!-- Filters + Actions -->
+      <div class="flex flex-col lg:flex-row lg:items-end gap-3">
+        <div class="flex flex-1 flex-col sm:flex-row gap-3">
+          <div class="sm:w-56">
+            <label for="report-year-filter" class="block text-xs font-medium text-slate-600 mb-1">ปี พ.ศ.</label>
+            <select id="report-year-filter" aria-label="เลือกปี พ.ศ." class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-sm text-slate-700"></select>
+          </div>
+          <div class="sm:w-56">
+            <label for="report-status-filter" class="block text-xs font-medium text-slate-600 mb-1">สถานะการรับคืน</label>
+            <select id="report-status-filter" aria-label="กรองสถานะการรับคืน" class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-sm text-slate-700">
+              <option value="all">ทั้งหมด</option>
+              <option value="claimed">รับคืนแล้ว</option>
+              <option value="available">ยังไม่รับคืน</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-report-excel" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors">
+            ดาวน์โหลด Excel (.xlsx)
+          </button>
+          <button id="btn-report-print" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold bg-brand-50 text-brand-700 border border-brand-100 hover:bg-brand-100 transition-colors">
+            พิมพ์ตาราง (Print / Save PDF)
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary cards -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div class="bg-white rounded-3xl p-3 sm:p-4 border border-brand-100 shadow-sm shadow-brand-100/50">
+          <p class="text-[11px] sm:text-xs text-slate-500">จำนวนทั้งหมด</p>
+          <p id="report-stat-total" class="text-lg sm:text-2xl font-bold text-brand-800 mt-0.5">0</p>
+        </div>
+        <div class="bg-emerald-50 rounded-3xl p-3 sm:p-4 border border-emerald-200/70 shadow-sm shadow-emerald-100/50">
+          <p class="text-[11px] sm:text-xs text-emerald-700">รับคืนแล้ว</p>
+          <p id="report-stat-claimed" class="text-lg sm:text-2xl font-bold text-emerald-700 mt-0.5">0</p>
+        </div>
+        <div class="bg-amber-50 rounded-3xl p-3 sm:p-4 border border-amber-200/70 shadow-sm shadow-amber-100/50">
+          <p class="text-[11px] sm:text-xs text-amber-700">ยังไม่รับคืน</p>
+          <p id="report-stat-available" class="text-lg sm:text-2xl font-bold text-amber-700 mt-0.5">0</p>
+        </div>
+      </div>
+
+      <!-- Report table -->
+      <div class="overflow-x-auto">
+        <h3 id="report-table-title" class="text-center text-sm sm:text-base font-bold text-brand-800 mb-2"></h3>
+        <table class="report-table" aria-label="ตารางสรุปผลรายปี">
+          <thead>
+            <tr>
+              <th style="width:6%">ลำดับ</th>
+              <th style="width:12%">วัน/เดือน/ปี</th>
+              <th style="width:28%">รายการนำส่ง</th>
+              <th style="width:13%">ผู้นำส่ง</th>
+              <th style="width:17%">ผู้รับคืน (ว/ด/ป)</th>
+              <th style="width:12%">ผู้บันทึก</th>
+              <th style="width:12%">หมายเหตุ</th>
+            </tr>
+          </thead>
+          <tbody id="report-table-body"></tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="flex items-center justify-between gap-3">
+        <button id="report-prev-btn" type="button" class="px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold bg-brand-50 text-brand-700 border border-brand-100 hover:bg-brand-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">ก่อนหน้า</button>
+        <p id="report-page-info" class="text-xs sm:text-sm font-medium text-slate-600">หน้า 1 จาก 1</p>
+        <button id="report-next-btn" type="button" class="px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold bg-brand-50 text-brand-700 border border-brand-100 hover:bg-brand-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">ถัดไป</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Print-only area for the annual report -->
+  <div id="report-print-area" aria-hidden="true"></div>
+
   <!-- ==================== ITEM DETAIL MODAL ==================== -->
   <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-brand-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
     <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col animate-slide-up">
@@ -620,6 +715,12 @@
           <label for="return-receiver-name" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อผู้รับคืน <span class="text-rose-500">*</span></label>
           <input id="return-receiver-name" type="text" required aria-required="true" placeholder="เช่น นักเรียน ม.4/1 / ครูสมศรี"
             class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+        </div>
+
+        <div>
+          <label for="return-date-input" class="block text-xs font-medium text-slate-600 mb-1.5">วันที่ส่งคืน</label>
+          <input id="return-date-input" type="date"
+            class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-sm" />
         </div>
 
         <div>
@@ -818,6 +919,8 @@
     </div>
   </div>
 
+  <!-- SheetJS (xlsx) CDN for annual report export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- Supabase JS v2 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- App Script -->
