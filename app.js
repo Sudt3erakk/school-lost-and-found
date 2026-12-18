@@ -1976,7 +1976,10 @@ function showTeacherRegisterStep(step) {
     : 'ขั้นตอนที่ 2 จาก 2 — กรอกข้อมูลบัญชีครู';
 }
 
+let teacherRegisterCloseAllowed = false;
+
 function openTeacherRegisterModal() {
+  teacherRegisterCloseAllowed = false;
   state.teacherInviteCode = null;
   el.teacherRegCode.value = '';
   el.formTeacherRegister.reset();
@@ -1986,12 +1989,36 @@ function openTeacherRegisterModal() {
   el.teacherRegCode.focus();
 }
 
-function closeTeacherRegisterModal() {
+// Only the X button ('x-button') and a successful sign-up ('registered') may
+// close this modal. Everything else is blocked and logged.
+function closeTeacherRegisterModal(reason = 'unknown') {
+  console.trace('[DEBUG] closeTeacherRegisterModal called', reason);
+  if (reason !== 'x-button' && reason !== 'registered') {
+    console.warn('[DEBUG] blocked closeTeacherRegisterModal from:', reason);
+    return;
+  }
+  teacherRegisterCloseAllowed = true;
   el.teacherRegisterModal.classList.add('hidden');
   document.body.classList.remove('overflow-hidden');
   el.teacherRegCode.value = '';
   el.teacherRegPassword.value = '';
   showTeacherRegisterStep(1);
+}
+
+// Safety net: if anything else adds 'hidden' to the modal while it is open,
+// restore it and leave a trace to find the caller.
+function watchTeacherRegisterModal() {
+  const modal = el.teacherRegisterModal;
+  if (!modal || typeof MutationObserver === 'undefined') return;
+  const observer = new MutationObserver(() => {
+    if (teacherRegisterCloseAllowed) return;
+    if (modal.classList.contains('hidden')) {
+      console.trace('[DEBUG] unexpected hidden on #teacher-register-modal — restored');
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+  });
+  observer.observe(modal, { attributes: true, attributeFilter: ['class', 'style'] });
 }
 
 async function registerTeacherProfile(code, identifier, fullName) {
@@ -2120,7 +2147,7 @@ async function handleTeacherRegister(e) {
       } catch (storageErr) {
         console.warn('Could not store pending teacher code:', storageErr);
       }
-      closeTeacherRegisterModal();
+      closeTeacherRegisterModal('registered');
       switchRoleTab('teacher');
       el.teacherLoginId.value = identifier;
       showToast('สมัครบัญชีครูสำเร็จ กรุณายืนยันอีเมลแล้วเข้าสู่ระบบ ระบบจะให้สิทธิ์ครูโดยอัตโนมัติ', 'success');
@@ -2130,7 +2157,7 @@ async function handleTeacherRegister(e) {
     // Let the server grant the teacher role (RLS blocks a client-side change)
     await registerTeacherProfile(state.teacherInviteCode, identifier, fullName);
     state.teacherInviteCode = null;
-    closeTeacherRegisterModal();
+    closeTeacherRegisterModal('registered');
 
     await resolveSessionAndLoad(data.session);
     showToast('สมัครบัญชีครูสำเร็จ ยินดีต้อนรับ!', 'success');
@@ -2319,9 +2346,10 @@ function bindEvents() {
   el.btnTeacherRegister.addEventListener('click', openTeacherRegisterModal);
   // Close only with the X button: a stray backdrop click while typing must not
   // discard the step 2 form.
-  el.teacherRegClose.addEventListener('click', closeTeacherRegisterModal);
+  el.teacherRegClose.addEventListener('click', () => closeTeacherRegisterModal('x-button'));
   el.formTeacherCode.addEventListener('submit', handleTeacherCodeSubmit);
   el.formTeacherRegister.addEventListener('submit', handleTeacherRegister);
+  watchTeacherRegisterModal();
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -2354,6 +2382,8 @@ async function initApp() {
   // Keep state synced on token refresh or external sign-out
   supabaseClient.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') {
+      // Never switch the view while the teacher registration modal is open.
+      if (!el.teacherRegisterModal.classList.contains('hidden')) return;
       state.user = null;
       state.profile = null;
       state.items = [];
