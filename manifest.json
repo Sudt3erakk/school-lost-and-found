@@ -1,13 +1,13 @@
 {
-  "name": "ของหายได้คืน — โรงเรียน",
-  "short_name": "ของหายได้คืน",
-  "description": "ระบบแจ้งพบและติดตามของหายภายในโรงเรียน (School Lost & Found)",
+  "name": "FINDU — ของหายได้คืน",
+  "short_name": "FINDU",
+  "description": "FINDU ระบบแจ้งพบและติดตามของหายภายในโรงเรียน",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "background_color": "#faf7ff",
+  "theme_color": "#6d34c9",
   "lang": "th",
   "icons": [
     {

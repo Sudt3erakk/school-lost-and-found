@@ -1,10 +1,11 @@
-const CACHE_NAME = 'lost-found-v4';
+const CACHE_NAME = 'findu-v5';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './manifest.json',
+  './icons/logo.png',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

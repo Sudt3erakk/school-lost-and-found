@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ของหายได้คืน — ระบบแจ้งพบของหายภายในโรงเรียน</title>
+  <title>FINDU — ของหายได้คืน</title>
 
   <!-- PWA Meta Tags (Android & iOS) -->
-  <meta name="description" content="ระบบแจ้งพบและติดตามของหายภายในโรงเรียน" />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="description" content="FINDU ระบบแจ้งพบและติดตามของหายภายในโรงเรียน" />
+  <meta name="theme-color" content="#6d34c9" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="ของหายได้คืน" />
+  <meta name="apple-mobile-web-app-title" content="FINDU" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
@@ -28,6 +28,20 @@
         extend: {
           fontFamily: {
             sans: ['Prompt', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              50: '#f5f1ff',
+              100: '#ece4ff',
+              200: '#d9c9ff',
+              300: '#bda3f7',
+              400: '#9d78ec',
+              500: '#8352e0',
+              600: '#6d34c9',
+              700: '#5926a8',
+              800: '#47208a',
+              900: '#34175f'
+            }
           }
         }
       }
@@ -37,48 +51,50 @@
   <!-- Custom CSS -->
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-800">
+<body class="min-h-screen app-bg text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-800">
 
   <!-- Toast Container -->
-  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none safe-top"></div>
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-[60] flex flex-col gap-2 pointer-events-none safe-top"></div>
 
   <!-- Global Loading Overlay -->
-  <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex flex-col items-center gap-3 max-w-xs w-full animate-slide-up">
+  <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-brand-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-xl px-6 py-5 flex flex-col items-center gap-3 max-w-xs w-full animate-slide-up">
       <div class="spinner"></div>
       <p id="loading-text" class="text-sm font-medium text-slate-700 text-center">กำลังดำเนินการ...</p>
     </div>
   </div>
 
   <!-- App Header (Visible when logged in) -->
-  <header id="app-header" class="hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 safe-top">
+  <header id="app-header" class="hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-brand-100 safe-top">
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-        </div>
+        <img src="./icons/logo.png" alt="FINDU" class="w-11 h-11 rounded-2xl shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">ของหายได้คืน</h1>
+            <h1 class="text-base sm:text-lg font-bold text-brand-800 tracking-tight">FINDU</h1>
             <span id="header-role-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"></span>
           </div>
           <p id="header-user-info" class="text-xs text-slate-500 truncate"></p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btn-refresh" type="button" title="รีเฟรชข้อมูล" class="p-2 rounded-xl text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-nav-students" type="button" class="hidden items-center gap-1.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 100-8 4 4 0 000 8zm6 0a3 3 0 10-2.83-4" />
+          </svg>
+          <span id="btn-nav-students-label">นักเรียน</span>
+        </button>
+        <button id="btn-refresh" type="button" title="รีเฟรชข้อมูล" aria-label="รีเฟรชข้อมูล" class="p-2 rounded-2xl text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
         </button>
-        <button id="btn-logout" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors">
+        <button id="btn-logout" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
           </svg>
-          <span>ออกจากระบบ</span>
+          <span class="hidden sm:inline">ออกจากระบบ</span>
         </button>
       </div>
     </div>
@@ -97,35 +113,32 @@
     <div class="w-full max-w-md">
       <!-- Brand Card -->
       <div class="text-center mb-6">
-        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-        </div>
-        <h1 class="text-2xl font-bold text-slate-900">ระบบของหายได้คืน</h1>
-        <p class="text-sm text-slate-500 mt-1">ศูนย์รวมแจ้งพบและติดตามสิ่งของสูญหายภายในโรงเรียน</p>
+        <img src="./icons/logo.png" alt="โลโก้ FINDU" class="w-24 h-24 mx-auto mb-4 rounded-[28px] shadow-lg shadow-brand-300/40" />
+        <h1 class="text-3xl font-bold text-brand-800 tracking-tight">FINDU</h1>
+        <p class="text-sm font-medium text-brand-600 mt-1">ของหายได้คืน</p>
+        <p class="text-xs text-slate-500 mt-1.5">ศูนย์รวมแจ้งพบและติดตามสิ่งของสูญหายภายในโรงเรียน</p>
       </div>
 
       <!-- Auth Card -->
-      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-white rounded-3xl shadow-sm shadow-brand-200/60 border border-brand-100 overflow-hidden">
         <!-- Main Role Tabs (Student vs Teacher) -->
-        <div class="grid grid-cols-2 bg-slate-100 p-1.5 m-4 rounded-2xl">
-          <button id="tab-role-student" type="button" class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all bg-white text-indigo-600 shadow-xs">
-            สำหรับนักเรียน
+        <div role="tablist" aria-label="เลือกบทบาทผู้ใช้" class="grid grid-cols-2 bg-brand-50 p-1.5 mx-5 mt-5 mb-4 rounded-2xl">
+          <button id="tab-role-student" type="button" role="tab" aria-selected="true" aria-controls="student-auth-panel" class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all bg-white text-brand-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-1">
+            นักเรียน
           </button>
-          <button id="tab-role-teacher" type="button" class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
-            เข้าสู่ระบบสำหรับครู
+          <button id="tab-role-teacher" type="button" role="tab" aria-selected="false" aria-controls="teacher-auth-panel" class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-1">
+            คุณครู
           </button>
         </div>
 
         <!-- Student Auth Section -->
-        <div id="student-auth-panel" class="px-6 pb-6">
+        <div id="student-auth-panel" role="tabpanel" aria-labelledby="tab-role-student" class="px-5 pb-5">
           <!-- Student Sub-tabs: Login / Register -->
-          <div class="flex border-b border-slate-200 mb-5">
-            <button id="subtab-student-login" type="button" class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition-colors">
+          <div role="tablist" aria-label="โหมดเข้าสู่ระบบนักเรียน" class="flex border-b border-brand-100 mb-5">
+            <button id="subtab-student-login" type="button" role="tab" aria-controls="form-student-login" aria-selected="true" class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-inset">
               เข้าสู่ระบบ
             </button>
-            <button id="subtab-student-register" type="button" class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors">
+            <button id="subtab-student-register" type="button" role="tab" aria-controls="form-student-register" aria-selected="false" class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-brand-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-inset">
               สมัครสมาชิก
             </button>
           </div>
@@ -134,18 +147,18 @@
           <form id="form-student-login" class="space-y-4" novalidate>
             <div>
               <label for="student-login-id" class="block text-xs font-medium text-slate-600 mb-1.5">เลขประจำตัวนักเรียน <span class="text-rose-500">*</span></label>
-              <input id="student-login-id" type="text" inputmode="numeric" required aria-required="true" placeholder="เช่น 25007"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-student-login-id" class="hidden text-xs text-rose-600 mt-1"></p>
+              <input id="student-login-id" type="text" inputmode="numeric" autocomplete="username" required aria-required="true" aria-describedby="error-student-login-id" placeholder="เช่น 25007"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-student-login-id" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
             <div>
               <label for="student-login-password" class="block text-xs font-medium text-slate-600 mb-1.5">รหัสผ่าน <span class="text-rose-500">*</span></label>
-              <input id="student-login-password" type="password" required aria-required="true" minlength="6" placeholder="กรอกรหัสผ่านของคุณ"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-student-login-password" class="hidden text-xs text-rose-600 mt-1"></p>
+              <input id="student-login-password" type="password" required aria-required="true" minlength="6" autocomplete="current-password" aria-describedby="error-student-login-password" placeholder="กรอกรหัสผ่านของคุณ"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-student-login-password" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
-            <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all">
-              เข้าสู่ระบบนักเรียน
+            <button type="submit" class="w-full py-3 px-4 rounded-2xl brand-gradient hover:brightness-105 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-brand-200 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
+              เข้าสู่ระบบ
             </button>
           </form>
 
@@ -153,66 +166,66 @@
           <form id="form-student-register" class="hidden space-y-3.5" novalidate>
             <div>
               <label for="student-reg-id" class="block text-xs font-medium text-slate-600 mb-1.5">เลขประจำตัวนักเรียน <span class="text-rose-500">*</span></label>
-              <input id="student-reg-id" type="text" inputmode="numeric" required aria-required="true" placeholder="เช่น 25007"
-                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-student-reg-id" class="hidden text-xs text-rose-600 mt-1"></p>
+              <input id="student-reg-id" type="text" inputmode="numeric" autocomplete="username" required aria-required="true" aria-describedby="error-student-reg-id" placeholder="เช่น 25007"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-student-reg-id" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
             <div>
               <label for="student-reg-name" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อ - นามสกุล <span class="text-rose-500">*</span></label>
-              <input id="student-reg-name" type="text" required aria-required="true" placeholder="เช่น เด็กชายรักเรียน ใจดี"
-                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-student-reg-name" class="hidden text-xs text-rose-600 mt-1"></p>
+              <input id="student-reg-name" type="text" autocomplete="name" required aria-required="true" aria-describedby="error-student-reg-name" placeholder="เช่น เด็กชายรักเรียน ใจดี"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-student-reg-name" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
             <div>
               <label for="student-reg-classroom" class="block text-xs font-medium text-slate-600 mb-1.5">ห้องเรียน <span class="text-rose-500">*</span></label>
-              <input id="student-reg-classroom" type="text" required aria-required="true" placeholder="เช่น ม.4/1"
-                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-student-reg-classroom" class="hidden text-xs text-rose-600 mt-1"></p>
+              <input id="student-reg-classroom" type="text" required aria-required="true" aria-describedby="error-student-reg-classroom" placeholder="เช่น ม.4/1"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-student-reg-classroom" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
             <div>
               <label for="student-reg-password" class="block text-xs font-medium text-slate-600 mb-1.5">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) <span class="text-rose-500">*</span></label>
-              <input id="student-reg-password" type="password" required aria-required="true" minlength="6" placeholder="ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร"
-                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-student-reg-password" class="hidden text-xs text-rose-600 mt-1"></p>
+              <input id="student-reg-password" type="password" required aria-required="true" minlength="6" autocomplete="new-password" aria-describedby="error-student-reg-password" placeholder="ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-student-reg-password" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
-            <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all mt-1">
-              สมัครสมาชิกนักเรียน
+            <button type="submit" class="w-full py-3 px-4 rounded-2xl brand-gradient hover:brightness-105 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-brand-200 transition-all mt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
+              สมัครสมาชิก
             </button>
           </form>
         </div>
 
         <!-- Teacher Auth Section -->
-        <div id="teacher-auth-panel" class="hidden px-6 pb-6">
-          <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-100 text-xs text-amber-800">
-            สำหรับครูผู้ดูแลระบบ สามารถกรอกชื่อผู้ใช้ (เช่น <span class="font-semibold">teacher1</span>) หรืออีเมลเต็มได้
+        <div id="teacher-auth-panel" role="tabpanel" aria-labelledby="tab-role-teacher" class="hidden px-5 pb-5">
+          <div class="mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-100 text-xs text-amber-800 leading-relaxed">
+            สำหรับ<strong>คุณครู</strong>และ<strong>ทีมงาน FINDU</strong> กรอกชื่อผู้ใช้ (เช่น <span class="font-semibold">teacher1</span>) หรืออีเมลเต็มก็ได้
           </div>
           <form id="form-teacher-login" class="space-y-4" novalidate>
             <div>
-              <label for="teacher-login-id" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อผู้ใช้ หรือ อีเมลครู <span class="text-rose-500">*</span></label>
-              <input id="teacher-login-id" type="text" required aria-required="true" placeholder="เช่น teacher1 หรือ teacher1@school.local"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-teacher-login-id" class="hidden text-xs text-rose-600 mt-1"></p>
+              <label for="teacher-login-id" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อผู้ใช้ หรือ อีเมล <span class="text-rose-500">*</span></label>
+              <input id="teacher-login-id" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required aria-required="true" aria-describedby="error-teacher-login-id" placeholder="เช่น teacher1 หรือ teacher1@school.local"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-teacher-login-id" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
             <div>
               <label for="teacher-login-password" class="block text-xs font-medium text-slate-600 mb-1.5">รหัสผ่าน <span class="text-rose-500">*</span></label>
-              <input id="teacher-login-password" type="password" required aria-required="true" minlength="6" placeholder="กรอกรหัสผ่าน"
-                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
-              <p id="error-teacher-login-password" class="hidden text-xs text-rose-600 mt-1"></p>
+              <input id="teacher-login-password" type="password" required aria-required="true" minlength="6" autocomplete="current-password" aria-describedby="error-teacher-login-password" placeholder="กรอกรหัสผ่าน"
+                class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+              <p id="error-teacher-login-password" role="alert" class="hidden text-xs text-rose-600 mt-1"></p>
             </div>
-            <button type="submit" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition-all">
-              เข้าสู่ระบบสำหรับครู
+            <button type="submit" class="w-full py-3 px-4 rounded-2xl bg-brand-800 hover:bg-brand-900 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+              เข้าสู่ระบบ
             </button>
           </form>
         </div>
       </div>
 
       <!-- PWA Install Hint -->
-      <div id="pwa-install-banner" class="hidden mt-4 bg-white border border-indigo-100 rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-3">
+      <div id="pwa-install-banner" class="hidden mt-4 bg-white border border-brand-100 rounded-3xl p-3.5 shadow-sm flex items-center justify-between gap-3">
         <div class="text-xs text-slate-600">
-          <p class="font-semibold text-slate-800">ติดตั้งแอปลงหน้าจอมือถือ</p>
+          <p class="font-semibold text-slate-800">ติดตั้ง FINDU ลงหน้าจอมือถือ</p>
           <p id="pwa-install-desc" class="text-slate-500 mt-0.5">เข้าถึงระบบของหายได้คืนได้สะดวกเหมือนแอปทั่วไป</p>
         </div>
-        <button id="btn-pwa-install" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+        <button id="btn-pwa-install" type="button" class="shrink-0 px-3 py-1.5 rounded-xl brand-gradient text-white text-xs font-semibold">
           ติดตั้ง
         </button>
       </div>
@@ -223,35 +236,35 @@
   <main id="student-view" class="hidden max-w-6xl mx-auto px-4 py-5 pb-12 safe-bottom">
     <!-- Stats Summary -->
     <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-5">
-      <div class="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200">
+      <div class="bg-white rounded-3xl p-3 sm:p-4 border border-brand-100 shadow-sm shadow-brand-100/50">
         <p class="text-[11px] sm:text-xs text-slate-500">ทั้งหมด</p>
-        <p id="student-stat-total" class="text-lg sm:text-2xl font-bold text-slate-900 mt-0.5">0</p>
+        <p id="student-stat-total" class="text-lg sm:text-2xl font-bold text-brand-800 mt-0.5">0</p>
       </div>
-      <div class="bg-amber-50/70 rounded-2xl p-3 sm:p-4 border border-amber-200/70">
+      <div class="bg-amber-50 rounded-3xl p-3 sm:p-4 border border-amber-200/70 shadow-sm shadow-amber-100/50">
         <p class="text-[11px] sm:text-xs text-amber-700">รอเจ้าของมารับ</p>
         <p id="student-stat-available" class="text-lg sm:text-2xl font-bold text-amber-700 mt-0.5">0</p>
       </div>
-      <div class="bg-emerald-50/70 rounded-2xl p-3 sm:p-4 border border-emerald-200/70">
+      <div class="bg-emerald-50 rounded-3xl p-3 sm:p-4 border border-emerald-200/70 shadow-sm shadow-emerald-100/50">
         <p class="text-[11px] sm:text-xs text-emerald-700">คืนแล้ว</p>
         <p id="student-stat-claimed" class="text-lg sm:text-2xl font-bold text-emerald-700 mt-0.5">0</p>
       </div>
     </div>
 
     <!-- Search & Filters -->
-    <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 mb-5 space-y-3">
+    <div class="bg-white rounded-3xl p-3.5 sm:p-4 border border-brand-100 shadow-sm shadow-brand-100/50 mb-5 space-y-3">
       <div class="flex flex-col sm:flex-row gap-3">
         <!-- Search -->
         <div class="relative flex-1">
-          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg class="w-4 h-4 text-brand-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <input id="student-search-input" type="search" placeholder="ค้นหาชื่อสิ่งของ..."
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+          <input id="student-search-input" type="search" placeholder="ค้นหาชื่อสิ่งของ หรือลำดับ เช่น #001"
+            class="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
         </div>
 
         <!-- Status Filter -->
         <div class="sm:w-52">
-          <select id="student-status-filter" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm text-slate-700">
+          <select id="student-status-filter" aria-label="กรองตามสถานะ" class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-sm text-slate-700">
             <option value="all">สถานะ: ทั้งหมด</option>
             <option value="available">รอเจ้าของมารับ</option>
             <option value="claimed">คืนแล้ว</option>
@@ -261,12 +274,12 @@
 
       <!-- Category Filter Chips -->
       <div id="student-category-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-        <button type="button" data-category="all" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-indigo-600 text-white transition-colors">ทั้งหมด</button>
-        <button type="button" data-category="บัตร/เอกสาร" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">บัตร/เอกสาร</button>
-        <button type="button" data-category="อุปกรณ์การเรียน" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">อุปกรณ์การเรียน</button>
-        <button type="button" data-category="เครื่องใช้ส่วนตัว" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">เครื่องใช้ส่วนตัว</button>
-        <button type="button" data-category="อิเล็กทรอนิกส์" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">อิเล็กทรอนิกส์</button>
-        <button type="button" data-category="อื่น ๆ" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">อื่น ๆ</button>
+        <button type="button" data-category="all" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-brand-600 text-white transition-colors">ทั้งหมด</button>
+        <button type="button" data-category="บัตร/เอกสาร" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-brand-50 text-brand-700 hover:bg-brand-100 transition-colors">บัตร/เอกสาร</button>
+        <button type="button" data-category="อุปกรณ์การเรียน" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-brand-50 text-brand-700 hover:bg-brand-100 transition-colors">อุปกรณ์การเรียน</button>
+        <button type="button" data-category="เครื่องใช้ส่วนตัว" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-brand-50 text-brand-700 hover:bg-brand-100 transition-colors">เครื่องใช้ส่วนตัว</button>
+        <button type="button" data-category="อิเล็กทรอนิกส์" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-brand-50 text-brand-700 hover:bg-brand-100 transition-colors">อิเล็กทรอนิกส์</button>
+        <button type="button" data-category="อื่น ๆ" class="category-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium bg-brand-50 text-brand-700 hover:bg-brand-100 transition-colors">อื่น ๆ</button>
       </div>
     </div>
 
@@ -274,8 +287,8 @@
     <div id="student-items-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
 
     <!-- Student Empty State -->
-    <div id="student-empty-state" class="hidden text-center py-14 px-4 bg-white rounded-3xl border border-dashed border-slate-300">
-      <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+    <div id="student-empty-state" class="hidden text-center py-14 px-4 bg-white rounded-3xl border border-dashed border-brand-200">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-brand-50 text-brand-400 flex items-center justify-center">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
         </svg>
@@ -285,20 +298,20 @@
     </div>
   </main>
 
-  <!-- ==================== TEACHER DASHBOARD ==================== -->
+  <!-- ==================== MANAGER DASHBOARD (teacher / staff / admin) ==================== -->
   <main id="teacher-view" class="hidden max-w-6xl mx-auto px-4 py-5 pb-12 safe-bottom">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
       <!-- Left: Add New Lost Item Form -->
-      <section class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-5 shadow-xs">
+      <section class="lg:col-span-5 bg-white rounded-3xl border border-brand-100 p-5 shadow-sm shadow-brand-100/50">
         <div class="flex items-center gap-2.5 mb-4">
-          <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div class="w-10 h-10 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
           </div>
           <div>
-            <h2 class="text-base font-bold text-slate-900">เพิ่มรายการของที่พบ</h2>
+            <h2 class="text-base font-bold text-brand-800">เพิ่มรายการของที่พบ</h2>
             <p class="text-xs text-slate-500">บันทึกรายละเอียดและถ่ายรูปสิ่งของที่พบในโรงเรียน</p>
           </div>
         </div>
@@ -307,13 +320,13 @@
           <div>
             <label for="item-title" class="block text-xs font-medium text-slate-600 mb-1">ชื่อสิ่งของ <span class="text-rose-500">*</span></label>
             <input id="item-title" type="text" required placeholder="เช่น กระเป๋าดินสอสีฟ้า, บัตรนักเรียน"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+              class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="item-category" class="block text-xs font-medium text-slate-600 mb-1">หมวดหมู่ <span class="text-rose-500">*</span></label>
-              <select id="item-category" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm">
+              <select id="item-category" required class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-sm">
                 <option value="บัตร/เอกสาร">บัตร/เอกสาร</option>
                 <option value="อุปกรณ์การเรียน">อุปกรณ์การเรียน</option>
                 <option value="เครื่องใช้ส่วนตัว">เครื่องใช้ส่วนตัว</option>
@@ -324,28 +337,57 @@
             <div>
               <label for="item-found-date" class="block text-xs font-medium text-slate-600 mb-1">วันที่พบ <span class="text-rose-500">*</span></label>
               <input id="item-found-date" type="date" required
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-sm" />
+                class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-sm" />
             </div>
           </div>
 
           <div>
             <label for="item-found-location" class="block text-xs font-medium text-slate-600 mb-1">สถานที่พบ <span class="text-rose-500">*</span></label>
             <input id="item-found-location" type="text" required placeholder="เช่น โรงอาหาร โต๊ะที่ 4, อาคาร 2 ชั้น 3"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+              class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
 
           <div>
             <label for="item-pickup-location" class="block text-xs font-medium text-slate-600 mb-1">จุดติดต่อรับคืน <span class="text-rose-500">*</span></label>
             <input id="item-pickup-location" type="text" required placeholder="เช่น ห้องกิจการนักเรียน (ครูสมชาย)"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+              class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
 
-          <!-- Image Picker & Client-side Compression Preview -->
+          <!-- Reporter name + photo -->
+          <div class="rounded-2xl bg-brand-50/60 border border-brand-100 p-3.5 space-y-3">
+            <div>
+              <label for="item-reporter-name" class="block text-xs font-medium text-slate-600 mb-1">ชื่อผู้แจ้งของหาย <span class="text-rose-500">*</span></label>
+              <input id="item-reporter-name" type="text" required placeholder="เช่น ครูสมชาย ใจดี / นักเรียน ม.5/2"
+                class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">รูปผู้แจ้งของหาย <span class="text-slate-400">(ไม่บังคับ)</span></label>
+              <div class="flex items-start gap-3">
+                <label for="reporter-image-input" class="cursor-pointer shrink-0 w-20 h-20 rounded-2xl border-2 border-dashed border-brand-200 bg-white hover:border-brand-400 flex flex-col items-center justify-center text-brand-500 transition-colors">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <span class="text-[10px] font-semibold mt-0.5">ถ่าย/เลือก</span>
+                </label>
+                <div class="min-w-0 flex-1 text-[11px] text-slate-500">
+                  <div id="reporter-placeholder-box" class="py-4">ยังไม่ได้เลือกรูปผู้แจ้ง</div>
+                  <div id="reporter-preview-box" class="hidden">
+                    <img id="reporter-image-preview" alt="ตัวอย่างรูปผู้แจ้ง" class="w-20 h-20 rounded-2xl object-cover border border-brand-100 bg-white" />
+                    <p id="reporter-image-meta" class="text-[11px] text-brand-600 font-medium mt-1"></p>
+                  </div>
+                </div>
+              </div>
+              <input id="reporter-image-input" type="file" accept="image/*" capture="environment" class="sr-only" />
+            </div>
+          </div>
+
+          <!-- Item Image Picker & Client-side Compression Preview -->
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">รูปภาพสิ่งของ <span class="text-rose-500">*</span></label>
-            <label for="item-image-input" class="block cursor-pointer border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl p-4 text-center bg-slate-50/70 hover:bg-indigo-50/30 transition-colors">
+            <label for="item-image-input" class="block cursor-pointer border-2 border-dashed border-brand-200 hover:border-brand-400 rounded-2xl p-4 text-center bg-brand-50/40 hover:bg-brand-50 transition-colors">
               <div id="image-placeholder-box" class="flex flex-col items-center gap-1.5 py-2">
-                <svg class="w-8 h-8 text-indigo-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <svg class="w-8 h-8 text-brand-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
@@ -353,31 +395,31 @@
                 <span class="text-[11px] text-slate-400">ระบบจะย่อขนาดอัตโนมัติ (สูงสุด 800px, คุณภาพ 70%)</span>
               </div>
               <div id="image-preview-box" class="hidden space-y-2">
-                <img id="item-image-preview" src="" alt="ตัวอย่างรูปภาพ" class="mx-auto max-h-48 rounded-xl object-contain bg-white border border-slate-200" />
-                <p id="item-image-meta" class="text-[11px] text-indigo-600 font-medium"></p>
+                <img id="item-image-preview" alt="ตัวอย่างรูปภาพ" class="mx-auto max-h-48 rounded-2xl object-contain bg-white border border-brand-100" />
+                <p id="item-image-meta" class="text-[11px] text-brand-600 font-medium"></p>
               </div>
             </label>
-            <input id="item-image-input" type="file" accept="image/*" class="sr-only" />
+            <input id="item-image-input" type="file" accept="image/*" capture="environment" class="sr-only" />
           </div>
 
-          <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all">
+          <button type="submit" class="w-full py-3 px-4 rounded-2xl brand-gradient hover:brightness-105 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-brand-200 transition-all">
             บันทึกรายการของที่พบ
           </button>
         </form>
       </section>
 
-      <!-- Right: Teacher Management List -->
+      <!-- Right: Management List -->
       <section class="lg:col-span-7 space-y-4">
-        <div class="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5">
+        <div class="bg-white rounded-3xl border border-brand-100 p-4 sm:p-5 shadow-sm shadow-brand-100/50">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <h2 class="text-base font-bold text-slate-900">รายการจัดการของครู</h2>
+              <h2 class="text-base font-bold text-brand-800">รายการของหายทั้งหมด</h2>
               <p id="teacher-item-count" class="text-xs text-slate-500 mt-0.5">ทั้งหมด 0 รายการ</p>
             </div>
             <div class="flex gap-2">
-              <input id="teacher-search-input" type="search" placeholder="ค้นหาชื่อสิ่งของ..."
-                class="flex-1 sm:w-48 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-xs sm:text-sm" />
-              <select id="teacher-status-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none text-xs sm:text-sm">
+              <input id="teacher-search-input" type="search" placeholder="ค้นหาชื่อหรือลำดับ..."
+                class="flex-1 sm:w-40 px-3 py-2 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-xs sm:text-sm" />
+              <select id="teacher-status-filter" aria-label="กรองตามสถานะ" class="px-3 py-2 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-xs sm:text-sm">
                 <option value="all">ทั้งหมด</option>
                 <option value="available">รอรับคืน</option>
                 <option value="claimed">คืนแล้ว</option>
@@ -387,7 +429,7 @@
 
           <div id="teacher-items-list" class="space-y-3"></div>
 
-          <div id="teacher-empty-state" class="hidden text-center py-12 px-4 border border-dashed border-slate-200 rounded-2xl">
+          <div id="teacher-empty-state" class="hidden text-center py-12 px-4 border border-dashed border-brand-200 rounded-2xl">
             <p class="text-sm font-semibold text-slate-700">ยังไม่มีรายการสิ่งของ</p>
             <p class="text-xs text-slate-500 mt-1">เพิ่มรายการของที่พบได้จากแบบฟอร์มด้านบน</p>
           </div>
@@ -396,13 +438,76 @@
     </div>
   </main>
 
+  <!-- ==================== MANAGE STUDENTS VIEW (teacher view-only, staff/admin manage) ==================== -->
+  <main id="manage-view" class="hidden max-w-4xl mx-auto px-4 py-5 pb-12 safe-bottom">
+    <div class="flex items-center gap-3 mb-4">
+      <button id="btn-manage-back" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs sm:text-sm font-semibold text-brand-700 bg-white border border-brand-100 hover:bg-brand-50 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        กลับหน้าของหาย
+      </button>
+      <div class="min-w-0">
+        <h2 class="text-base sm:text-lg font-bold text-brand-800">จัดการนักเรียน</h2>
+        <p id="manage-count" class="text-xs text-slate-500">ทั้งหมด 0 บัญชี</p>
+      </div>
+    </div>
+
+    <!-- Role-based note -->
+    <div id="manage-mode-note" class="mb-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-100 text-xs text-amber-800 leading-relaxed"></div>
+
+    <div class="bg-white rounded-3xl border border-brand-100 p-4 sm:p-5 shadow-sm shadow-brand-100/50 space-y-4">
+      <!-- Filters -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-brand-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input id="manage-search-input" type="search" placeholder="ค้นหาชื่อ เลขประจำตัว หรือห้องเรียน..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+        </div>
+        <div class="sm:w-64">
+          <select id="manage-grad-filter" aria-label="กรองระดับชั้น" class="w-full px-3.5 py-2.5 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 outline-none text-sm text-slate-700">
+            <option value="all">นักเรียนทุกระดับชั้น</option>
+            <option value="grad">จบการศึกษาแล้ว (ม.3 / ม.6)</option>
+            <option value="3">ม.3 (จบ ม.ต้น)</option>
+            <option value="6">ม.6 (จบ ม.ปลาย)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Bulk bar (staff / admin only) -->
+      <div id="manage-bulk-bar" class="hidden flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl bg-brand-50/70 border border-brand-100 p-3">
+        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+          <input id="manage-select-all" type="checkbox" class="w-4 h-4 accent-brand-600 rounded" />
+          เลือกนักเรียนที่แสดงอยู่ทั้งหมด
+        </label>
+        <div class="flex flex-wrap gap-2">
+          <button id="manage-delete-selected" type="button" disabled class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            ลบที่เลือก (0)
+          </button>
+          <button id="manage-delete-filtered" type="button" disabled class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            ลบทั้งหมดที่กรองอยู่ (0)
+          </button>
+        </div>
+      </div>
+
+      <div id="manage-profiles-list" class="space-y-2.5"></div>
+
+      <div id="manage-empty-state" class="hidden text-center py-12 px-4 border border-dashed border-brand-200 rounded-2xl">
+        <p class="text-sm font-semibold text-slate-700">ไม่พบบัญชีผู้ใช้</p>
+        <p class="text-xs text-slate-500 mt-1">ลองเปลี่ยนคำค้นหาหรือตัวกรองระดับชั้น</p>
+      </div>
+    </div>
+  </main>
+
   <!-- ==================== ITEM DETAIL MODAL ==================== -->
-  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-brand-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
     <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col animate-slide-up">
-      <div class="relative bg-slate-100 shrink-0">
-        <img id="modal-image" src="" alt="รูปภาพสิ่งของ" class="w-full max-h-80 object-contain mx-auto bg-slate-900/5" />
+      <div class="relative bg-brand-50 shrink-0">
+        <img id="modal-image" alt="รูปภาพสิ่งของ" class="w-full max-h-80 object-contain mx-auto bg-brand-900/5" />
         <button id="modal-close-btn" type="button" aria-label="ปิดหน้าต่าง"
-          class="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-900/60 hover:bg-slate-900/80 text-white flex items-center justify-center backdrop-blur-xs transition-colors">
+          class="absolute top-3 right-3 w-9 h-9 rounded-full bg-brand-900/60 hover:bg-brand-900/80 text-white flex items-center justify-center backdrop-blur-sm transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -411,54 +516,149 @@
 
       <div class="p-5 sm:p-6 overflow-y-auto space-y-4 safe-bottom">
         <div class="flex flex-wrap items-center gap-2">
+          <span id="modal-seq-badge" class="hidden inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-brand-600 text-white"></span>
           <span id="modal-status-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"></span>
-          <span id="modal-category-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700"></span>
+          <span id="modal-category-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-brand-50 text-brand-700"></span>
         </div>
 
-        <h3 id="modal-title" class="text-xl font-bold text-slate-900"></h3>
+        <h3 id="modal-title" class="text-xl font-bold text-brand-900"></h3>
 
-        <div class="space-y-2.5 bg-slate-50 rounded-2xl p-4 border border-slate-100 text-sm">
+        <div class="space-y-2.5 bg-brand-50/50 rounded-2xl p-4 border border-brand-100 text-sm">
           <div class="flex items-start gap-2.5">
-            <span class="text-slate-400 shrink-0 mt-0.5">📍</span>
+            <span class="text-brand-400 shrink-0 mt-0.5">📍</span>
             <div>
               <p class="text-xs text-slate-500">สถานที่พบ</p>
               <p id="modal-found-location" class="font-medium text-slate-800"></p>
             </div>
           </div>
           <div class="flex items-start gap-2.5">
-            <span class="text-slate-400 shrink-0 mt-0.5">📅</span>
+            <span class="text-brand-400 shrink-0 mt-0.5">📅</span>
             <div>
               <p class="text-xs text-slate-500">วันที่พบ</p>
               <p id="modal-found-date" class="font-medium text-slate-800"></p>
             </div>
           </div>
           <div class="flex items-start gap-2.5">
-            <span class="text-slate-400 shrink-0 mt-0.5">🏫</span>
+            <span class="text-brand-400 shrink-0 mt-0.5">🏫</span>
             <div>
               <p class="text-xs text-slate-500">จุดติดต่อรับคืน</p>
-              <p id="modal-pickup-location" class="font-semibold text-indigo-700"></p>
+              <p id="modal-pickup-location" class="font-semibold text-brand-700"></p>
             </div>
+          </div>
+        </div>
+
+        <!-- Reporter -->
+        <div class="rounded-2xl p-4 border border-brand-100 bg-white">
+          <p class="text-xs text-slate-500 mb-1">ชื่อผู้แจ้งของหาย</p>
+          <div class="flex items-center justify-between gap-3">
+            <p id="modal-reporter-name" class="text-sm font-semibold text-slate-800 break-words"></p>
+            <button id="modal-reporter-photo-btn" type="button" class="hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-100 hover:bg-brand-100 transition-colors">
+              📷 ดูรูปผู้แจ้ง
+            </button>
+          </div>
+        </div>
+
+        <!-- Receiver (shown when there is return info) -->
+        <div id="modal-receiver-block" class="hidden rounded-2xl p-4 border border-emerald-100 bg-emerald-50/60">
+          <p class="text-xs text-emerald-700 mb-1">ชื่อผู้รับคืน</p>
+          <div class="flex items-center justify-between gap-3">
+            <p id="modal-receiver-name" class="text-sm font-semibold text-slate-800 break-words"></p>
+            <button id="modal-receiver-photo-btn" type="button" class="hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors">
+              📷 ดูรูปผู้รับคืน
+            </button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== DELETE CONFIRM MODAL ==================== -->
-  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+  <!-- ==================== PHOTO LIGHTBOX MODAL ==================== -->
+  <div id="photo-modal" class="hidden fixed inset-0 z-[55] bg-brand-900/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+    <div class="bg-white rounded-3xl overflow-hidden shadow-2xl w-full max-w-md animate-slide-up">
+      <div class="relative bg-brand-50">
+        <img id="photo-modal-img" alt="รูปภาพ" class="w-full max-h-[65vh] object-contain mx-auto" />
+        <button id="photo-modal-close" type="button" aria-label="ปิดหน้าต่าง"
+          class="absolute top-3 right-3 w-9 h-9 rounded-full bg-brand-900/60 hover:bg-brand-900/80 text-white flex items-center justify-center backdrop-blur-sm transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p id="photo-modal-caption" class="px-5 py-3.5 text-sm font-semibold text-slate-700 text-center"></p>
+    </div>
+  </div>
+
+  <!-- ==================== RETURN ITEM MODAL ==================== -->
+  <div id="return-modal" class="hidden fixed inset-0 z-50 bg-brand-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden animate-slide-up">
+      <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-brand-100 shrink-0">
+        <div class="min-w-0">
+          <h2 id="return-modal-title" class="text-base font-bold text-brand-800">ยืนยันการส่งคืน</h2>
+          <p id="return-item-label" class="text-xs text-slate-500 truncate mt-0.5"></p>
+        </div>
+        <button id="return-close-btn" type="button" aria-label="ปิดหน้าต่าง"
+          class="w-8 h-8 shrink-0 rounded-full bg-brand-50 hover:bg-brand-100 text-slate-500 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-return-item" class="px-5 py-5 space-y-4 overflow-y-auto safe-bottom" novalidate>
+        <div>
+          <label for="return-receiver-name" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อผู้รับคืน <span class="text-rose-500">*</span></label>
+          <input id="return-receiver-name" type="text" required aria-required="true" placeholder="เช่น นักเรียน ม.4/1 / ครูสมศรี"
+            class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 placeholder:text-slate-500 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">รูปผู้รับคืน <span class="text-slate-400">(ไม่บังคับ)</span></label>
+          <div class="flex items-start gap-3">
+            <label for="return-receiver-image-input" class="cursor-pointer shrink-0 w-20 h-20 rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/40 hover:border-brand-400 flex flex-col items-center justify-center text-brand-500 transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span class="text-[10px] font-semibold mt-0.5">ถ่าย/เลือก</span>
+            </label>
+            <div class="min-w-0 flex-1 text-[11px] text-slate-500">
+              <div id="return-receiver-placeholder-box" class="py-6">ยังไม่ได้เลือกรูปผู้รับคืน</div>
+              <div id="return-receiver-preview-box" class="hidden">
+                <img id="return-receiver-image-preview" alt="ตัวอย่างรูปผู้รับคืน" class="w-20 h-20 rounded-2xl object-cover border border-brand-100 bg-white" />
+                <p id="return-receiver-image-meta" class="text-[11px] text-brand-600 font-medium mt-1"></p>
+              </div>
+            </div>
+          </div>
+          <input id="return-receiver-image-input" type="file" accept="image/*" capture="environment" class="sr-only" />
+        </div>
+
+        <div class="flex gap-2.5 pt-1">
+          <button id="return-cancel-btn" type="button" class="flex-1 py-2.5 px-4 rounded-2xl border border-brand-100 text-slate-700 font-semibold text-sm hover:bg-brand-50 transition-colors">
+            ยกเลิก
+          </button>
+          <button id="return-confirm-btn" type="submit" class="flex-1 py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-colors">
+            ยืนยันส่งคืน
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM MODAL (delete item / delete students) ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-brand-900/50 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
     <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-xl animate-slide-up">
       <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
       </div>
-      <h3 class="text-lg font-bold text-slate-900">ยืนยันการลบรายการ</h3>
+      <h3 id="confirm-modal-title" class="text-lg font-bold text-slate-900">ยืนยันการลบรายการ</h3>
       <p id="confirm-modal-desc" class="text-sm text-slate-500 mt-1.5">คุณต้องการลบรายการนี้ใช่หรือไม่? ข้อมูลจะถูกลบอย่างถาวร</p>
       <div class="flex gap-2.5 mt-6">
-        <button id="confirm-cancel-btn" type="button" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition-colors">
+        <button id="confirm-cancel-btn" type="button" class="flex-1 py-2.5 px-4 rounded-2xl border border-brand-100 text-slate-700 font-semibold text-sm hover:bg-brand-50 transition-colors">
           ยกเลิก
         </button>
-        <button id="confirm-delete-btn" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition-colors">
+        <button id="confirm-delete-btn" type="button" class="flex-1 py-2.5 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition-colors">
           ลบรายการ
         </button>
       </div>
@@ -466,23 +666,23 @@
   </div>
 
   <!-- ==================== TEACHER REGISTER MODAL ==================== -->
-  <div id="teacher-register-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+  <div id="teacher-register-modal" class="hidden fixed inset-0 z-50 bg-brand-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
     <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden animate-slide-up">
-      <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-100 shrink-0">
+      <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-brand-100 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 shrink-0 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+          <div class="w-9 h-9 shrink-0 rounded-xl bg-brand-800 text-white flex items-center justify-center">
             <svg class="w-4.5 h-4.5" style="width:18px;height:18px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0z" />
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 12v8m0-3h3" />
             </svg>
           </div>
           <div class="min-w-0">
-            <h2 class="text-sm font-bold text-slate-900">ลงทะเบียนสำหรับคุณครู</h2>
+            <h2 class="text-sm font-bold text-brand-800">ลงทะเบียนสำหรับคุณครู</h2>
             <p id="teacher-reg-step-label" class="text-[11px] text-slate-500">ขั้นตอนที่ 1 จาก 2 — ยืนยันรหัสผ่านสำหรับครู</p>
           </div>
         </div>
         <button id="teacher-reg-close" type="button" aria-label="ปิดหน้าต่าง"
-          class="w-8 h-8 shrink-0 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors">
+          class="w-8 h-8 shrink-0 rounded-full bg-brand-50 hover:bg-brand-100 text-slate-500 flex items-center justify-center transition-colors">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -495,42 +695,42 @@
           <div>
             <label for="teacher-reg-code" class="block text-xs font-medium text-slate-600 mb-1.5">รหัสผ่านสำหรับครู <span class="text-rose-500">*</span></label>
             <input id="teacher-reg-code" type="password" required aria-required="true" autocomplete="off" placeholder="กรอกรหัสผ่านที่ได้รับจากผู้ดูแลระบบ"
-              class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm transition-all" />
+              class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
           <p class="text-[11px] text-slate-500 leading-relaxed">
             เปิดเฉพาะคุณครูและผู้ดูแลระบบเท่านั้น หากไม่ทราบรหัส กรุณาติดต่อผู้ดูแลระบบของโรงเรียน
           </p>
-          <button type="submit" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition-all">
+          <button type="submit" class="w-full py-3 px-4 rounded-2xl bg-brand-800 hover:bg-brand-900 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition-all">
             ยืนยันรหัสผ่าน
           </button>
         </form>
 
         <!-- Step 2: teacher account form -->
         <form id="form-teacher-register" class="hidden space-y-3.5" novalidate>
-          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100 text-[11px] text-emerald-800">
+          <div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-100 text-[11px] text-emerald-800">
             ยืนยันรหัสผ่านถูกต้องแล้ว กรอกข้อมูลบัญชีครูเพื่อสร้างบัญชี
           </div>
           <div>
             <label for="teacher-reg-id" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อผู้ใช้ครู <span class="text-rose-500">*</span></label>
             <input id="teacher-reg-id" type="text" required aria-required="true" placeholder="เช่น teacher2"
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+              class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
           <div>
             <label for="teacher-reg-name" class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อ - นามสกุลครู <span class="text-rose-500">*</span></label>
             <input id="teacher-reg-name" type="text" required aria-required="true" placeholder="เช่น ครูสมชาย ใจดี"
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+              class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
           <div>
             <label for="teacher-reg-email" class="block text-xs font-medium text-slate-600 mb-1.5">อีเมล (ไม่บังคับ)</label>
             <input id="teacher-reg-email" type="email" placeholder="เว้นว่างได้ ระบบจะสร้าง ชื่อผู้ใช้@school.local ให้"
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+              class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
           <div>
             <label for="teacher-reg-password" class="block text-xs font-medium text-slate-600 mb-1.5">รหัสผ่านบัญชี (อย่างน้อย 6 ตัวอักษร) <span class="text-rose-500">*</span></label>
             <input id="teacher-reg-password" type="password" required aria-required="true" minlength="6" autocomplete="new-password" placeholder="ตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร"
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition-all" />
+              class="w-full px-4 py-3 rounded-2xl border border-brand-100 bg-brand-50/40 focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none text-sm transition-all" />
           </div>
-          <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all mt-1">
+          <button type="submit" class="w-full py-3 px-4 rounded-2xl brand-gradient hover:brightness-105 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-brand-200 transition-all mt-1">
             สมัครบัญชีครู
           </button>
         </form>
