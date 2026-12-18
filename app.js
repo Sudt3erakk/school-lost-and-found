@@ -93,6 +93,9 @@ const state = {
     search: '',
     grad: 'all'
   },
+  pendingPromote: null,
+  editingClassroomId: null,
+  resettingPasswordId: null,
   itemImageBlob: null,
   reporterPhotoBlob: null,
   receiverPhotoBlob: null,
@@ -189,6 +192,9 @@ const el = {
   manageDeleteFiltered: document.getElementById('manage-delete-filtered'),
   manageProfilesList: document.getElementById('manage-profiles-list'),
   manageEmptyState: document.getElementById('manage-empty-state'),
+  managePromoteBar: document.getElementById('manage-promote-bar'),
+  managePromoteHint: document.getElementById('manage-promote-hint'),
+  managePromoteBtn: document.getElementById('manage-promote-btn'),
 
   detailModal: document.getElementById('detail-modal'),
   modalCloseBtn: document.getElementById('modal-close-btn'),
@@ -229,6 +235,26 @@ const el = {
   confirmModalDesc: document.getElementById('confirm-modal-desc'),
   confirmCancelBtn: document.getElementById('confirm-cancel-btn'),
   confirmDeleteBtn: document.getElementById('confirm-delete-btn'),
+
+  promoteModal: document.getElementById('promote-modal'),
+  promoteModalTitle: document.getElementById('promote-modal-title'),
+  promoteModalDesc: document.getElementById('promote-modal-desc'),
+  promoteCancelBtn: document.getElementById('promote-cancel-btn'),
+  promoteModalConfirmBtn: document.getElementById('promote-confirm-btn'),
+
+  editClassroomModal: document.getElementById('edit-classroom-modal'),
+  formEditClassroom: document.getElementById('form-edit-classroom'),
+  editClassroomName: document.getElementById('edit-classroom-name'),
+  editClassroomInput: document.getElementById('edit-classroom-input'),
+  editClassroomError: document.getElementById('edit-classroom-error'),
+  editClassroomCancel: document.getElementById('edit-classroom-cancel'),
+
+  resetPasswordModal: document.getElementById('reset-password-modal'),
+  formResetPassword: document.getElementById('form-reset-password'),
+  resetPasswordName: document.getElementById('reset-password-name'),
+  resetPasswordInput: document.getElementById('reset-password-input'),
+  resetPasswordError: document.getElementById('reset-password-error'),
+  resetPasswordCancel: document.getElementById('reset-password-cancel'),
 
   btnTeacherRegister: document.getElementById('btn-teacher-register'),
   teacherRegisterModal: document.getElementById('teacher-register-modal'),
@@ -384,6 +410,15 @@ function translateAuthError(error) {
   }
   if (msg.includes('password should be at least')) {
     return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+  }
+  if (msg.includes('password_too_short')) {
+    return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+  }
+  if (msg.includes('invalid_grade')) {
+    return 'ระดับชั้นไม่ถูกต้อง กรุณาเลือกใหม่';
+  }
+  if (msg.includes('user_not_found')) {
+    return 'ไม่พบบัญชีผู้ใช้นี้ในระบบ';
   }
   if (msg.includes('email rate limit')) {
     return 'ทำรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่';
@@ -1583,20 +1618,26 @@ async function handleRevertToAvailable(item) {
 // Manage Students & Roles (teacher view-only, staff/admin manage, admin roles)
 // ============================================================================
 
-function gradLevelOf(classroom) {
+// Grade level from the classroom column: "5/2" -> "5", "1/3" -> "1",
+// "ม.5/2" -> "5", "6" -> "6". Returns null when no grade 1-6 is found.
+function gradeLevelOf(classroom) {
   const s = String(classroom || '').toLowerCase().replace(/\s+/g, '');
   if (!s) return null;
-  if (/(?:ม\.?|m\.?)3(\/|$)/.test(s) || /มัธยมศึกษาปีที่3/.test(s)) return '3';
-  if (/(?:ม\.?|m\.?)6(\/|$)/.test(s) || /มัธยมศึกษาปีที่6/.test(s)) return '6';
-  return null;
+  const m = s.match(/^(?:ม\.?|m\.?)?([1-6])(?:\/|$)/) || s.match(/^มัธยมศึกษาปีที่([1-6])(?:\/|$)/);
+  return m ? m[1] : null;
+}
+
+// Next grade, same room number: "5/2" -> "6/2", "ม.5/2" -> "ม.6/2".
+function promotedClassroom(classroom) {
+  return String(classroom || '').replace(/\d+/, (digits) => String(Number(digits) + 1));
 }
 
 function renderManageNote() {
   let text = '';
   if (isAdmin()) {
-    text = 'ผู้ดูแลระบบ: เปลี่ยนสิทธิ์ผู้ใช้เป็น ทีมงาน FINDU / คุณครู / นักเรียน ได้จากรายการด้านล่าง และลบบัญชีนักเรียนที่จบการศึกษาแล้วได้ (สิทธิ์ admin เปลี่ยนได้ใน SQL เท่านั้น)';
+    text = 'ผู้ดูแลระบบ: เปลี่ยนสิทธิ์ผู้ใช้ เลื่อนชั้นนักเรียน (ม.1–ม.5) แก้ชั้นปี/ห้อง เปลี่ยนรหัสผ่าน และลบบัญชีนักเรียนได้ (สิทธิ์ admin เปลี่ยนได้ใน SQL เท่านั้น)';
   } else if (isStaff()) {
-    text = 'ทีมงาน FINDU: ลบบัญชีนักเรียนที่จบการศึกษาแล้วได้ (ม.3 / ม.6) ลบได้ทีละคนหรือลบทั้งหมดที่กรองอยู่ การลบจะลบทั้งโปรไฟล์และบัญชีเข้าสู่ระบบอย่างถาวร';
+    text = 'ทีมงาน FINDU: เลื่อนชั้นนักเรียน (ม.1–ม.5) แก้ชั้นปี/ห้อง เปลี่ยนรหัสผ่าน และลบบัญชีนักเรียนได้ ลบได้ทีละคนหรือลบทั้งหมดที่กรองอยู่ การลบจะลบทั้งโปรไฟล์และบัญชีเข้าสู่ระบบอย่างถาวร';
   } else {
     text = 'คุณครู: ดูรายชื่อและประวัติผู้แจ้ง–ผู้รับคืนได้อย่างเดียว ไม่สามารถลบหรือเปลี่ยนสิทธิ์ผู้ใช้ได้';
   }
@@ -1636,7 +1677,7 @@ async function loadProfiles(silent = false) {
 
 function getFilteredProfiles() {
   const searchQ = state.manageFilters.search.trim().toLowerCase();
-  const grad = state.manageFilters.grad;
+  const grade = state.manageFilters.grad;
 
   return state.profiles.filter((p) => {
     const haystack = [p.full_name, p.identifier, p.classroom]
@@ -1644,14 +1685,11 @@ function getFilteredProfiles() {
       .join(' ');
     const matchesSearch = !searchQ || haystack.includes(searchQ);
 
-    let matchesGrad = true;
-    if (grad === 'grad') {
-      matchesGrad = p.role === 'student' && gradLevelOf(p.classroom) !== null;
-    } else if (grad === '3' || grad === '6') {
-      matchesGrad = p.role === 'student' && gradLevelOf(p.classroom) === grad;
-    }
+    // Grade filter (1-6) is based on the classroom column ("5/2" = ม.5)
+    const matchesGrade = grade === 'all' ||
+      (p.role === 'student' && gradeLevelOf(p.classroom) === grade);
 
-    return matchesSearch && matchesGrad;
+    return matchesSearch && matchesGrade;
   });
 }
 
@@ -1677,6 +1715,40 @@ function updateManageBulkBar() {
   el.manageSelectAll.checked = visibleStudents.length > 0 && selectedCount === visibleStudents.length;
 }
 
+// Promote bar: staff / admin only, and only when a grade 1-6 filter is active.
+function updateManagePromoteBar() {
+  const grade = state.manageFilters.grad;
+  const isGrade = /^[1-6]$/.test(grade);
+
+  if (!isStaff() || !isGrade) {
+    el.managePromoteBar.classList.add('hidden');
+    el.managePromoteBar.classList.remove('flex');
+    return;
+  }
+
+  el.managePromoteBar.classList.remove('hidden');
+  el.managePromoteBar.classList.add('flex');
+
+  if (grade === '6') {
+    el.managePromoteBtn.classList.add('hidden');
+    el.managePromoteBtn.disabled = true;
+    el.managePromoteHint.textContent = 'ม.6 เป็นชั้นปีสุดท้าย เลื่อนชั้นไม่ได้ ให้ใช้ปุ่มลบนักเรียนที่จบการศึกษาแทน';
+    return;
+  }
+
+  const nextGrade = String(Number(grade) + 1);
+  const visible = state.visibleStudents;
+  const selectedCount = visible.filter((p) => state.selectedProfileIds.has(p.id)).length;
+  const targetCount = selectedCount > 0 ? selectedCount : visible.length;
+
+  el.managePromoteBtn.classList.remove('hidden');
+  el.managePromoteBtn.textContent = `เลื่อนชั้น ม.${grade} เป็น ม.${nextGrade}`;
+  el.managePromoteBtn.disabled = targetCount === 0;
+  el.managePromoteHint.textContent = selectedCount > 0
+    ? `ติ๊กเลือกไว้ ${selectedCount} คน จะเลื่อนชั้นเฉพาะคนที่เลือก (ม.${grade} → ม.${nextGrade})`
+    : `ไม่ได้ติ๊กเลือก จะเลื่อนชั้นนักเรียน ม.${grade} ที่แสดงอยู่ทั้งหมด ${visible.length} คน (ม.${grade} → ม.${nextGrade})`;
+}
+
 function renderProfiles() {
   const filtered = getFilteredProfiles();
   state.visibleStudents = filtered.filter((p) => p.role === 'student');
@@ -1687,6 +1759,7 @@ function renderProfiles() {
   if (filtered.length === 0) {
     el.manageEmptyState.classList.remove('hidden');
     updateManageBulkBar();
+    updateManagePromoteBar();
     return;
   }
 
@@ -1776,6 +1849,35 @@ function renderProfiles() {
         confirmDeleteProfiles([p.id], `คุณต้องการลบบัญชีนักเรียน "${p.full_name || p.identifier || '-'}" ใช่หรือไม่? บัญชีเข้าสู่ระบบจะถูกลบอย่างถาวร`);
       });
       controls.appendChild(delBtn);
+
+      // Staff / admin: edit classroom (ชั้นปี/ห้อง)
+      const editClassBtn = document.createElement('button');
+      editClassBtn.type = 'button';
+      editClassBtn.className = 'manage-action-btn';
+      editClassBtn.textContent = 'แก้ชั้นปี/ห้อง';
+      editClassBtn.setAttribute('aria-label', `แก้ชั้นปี/ห้องของ ${p.full_name || p.identifier || 'นักเรียน'}`);
+      editClassBtn.addEventListener('click', () => openEditClassroomModal(p));
+      controls.appendChild(editClassBtn);
+
+      // Staff / admin: reset password
+      const resetPwBtn = document.createElement('button');
+      resetPwBtn.type = 'button';
+      resetPwBtn.className = 'manage-action-btn';
+      resetPwBtn.textContent = 'เปลี่ยนรหัสผ่าน';
+      resetPwBtn.setAttribute('aria-label', `เปลี่ยนรหัสผ่านของ ${p.full_name || p.identifier || 'นักเรียน'}`);
+      resetPwBtn.addEventListener('click', () => openResetPasswordModal(p));
+      controls.appendChild(resetPwBtn);
+    }
+
+    // Staff / admin: reset password of teacher / staff accounts (not admin)
+    if (isStaff() && role !== 'student' && role !== 'admin') {
+      const resetPwBtn = document.createElement('button');
+      resetPwBtn.type = 'button';
+      resetPwBtn.className = 'manage-action-btn';
+      resetPwBtn.textContent = 'เปลี่ยนรหัสผ่าน';
+      resetPwBtn.setAttribute('aria-label', `เปลี่ยนรหัสผ่านของ ${p.full_name || p.identifier || '-'}`);
+      resetPwBtn.addEventListener('click', () => openResetPasswordModal(p));
+      controls.appendChild(resetPwBtn);
     }
 
     row.appendChild(avatar);
@@ -1786,6 +1888,7 @@ function renderProfiles() {
 
   el.manageProfilesList.appendChild(fragment);
   updateManageBulkBar();
+  updateManagePromoteBar();
 }
 
 async function handleProfileRoleChange(selectEl, previousRole) {
@@ -1875,6 +1978,181 @@ async function deleteStudents(ids) {
 // ============================================================================
 // Modals
 // ============================================================================
+
+// Unlock page scroll only when every modal is closed.
+function updateBodyOverflowLock() {
+  const modals = [
+    el.detailModal, el.photoModal, el.returnModal, el.confirmModal,
+    el.teacherRegisterModal, el.promoteModal, el.editClassroomModal,
+    el.resetPasswordModal
+  ];
+  const anyOpen = modals.some((m) => m && !m.classList.contains('hidden'));
+  document.body.classList.toggle('overflow-hidden', anyOpen);
+}
+
+function openPromoteModal(fromGrade, targets) {
+  const nextGrade = Number(fromGrade) + 1;
+  state.pendingPromote = { ids: targets.map((p) => p.id), fromGrade };
+
+  const sample = targets.find((p) => p.classroom);
+  const example = sample ? ` ตัวอย่าง: ${sample.classroom} → ${promotedClassroom(sample.classroom)}` : '';
+
+  el.promoteModalTitle.textContent = `ยืนยันเลื่อนชั้น ม.${fromGrade} เป็น ม.${nextGrade}`;
+  el.promoteModalDesc.textContent = `จะเลื่อนชั้นนักเรียน ${targets.length} คน (คงเลขห้องเดิมไว้)${example}`;
+  el.promoteModalConfirmBtn.textContent = `เลื่อนชั้น ${targets.length} คน`;
+  el.promoteModalConfirmBtn.disabled = targets.length === 0;
+  el.promoteModal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+}
+
+function closePromoteModal() {
+  state.pendingPromote = null;
+  el.promoteModal.classList.add('hidden');
+  updateBodyOverflowLock();
+}
+
+async function promoteStudents() {
+  const pending = state.pendingPromote;
+  if (!pending || !isStaff()) {
+    closePromoteModal();
+    return;
+  }
+
+  const { ids, fromGrade } = pending;
+  closePromoteModal();
+  showLoading('กำลังเลื่อนชั้นนักเรียน...');
+
+  try {
+    const { data, error } = await supabaseClient.rpc('promote_students', {
+      p_ids: ids,
+      p_from_grade: Number(fromGrade)
+    });
+    if (error) throw error;
+
+    const updatedCount = typeof data === 'number' ? data : 0;
+    state.selectedProfileIds.clear();
+    await loadProfiles(true);
+    showToast(`เลื่อนชั้นนักเรียนแล้ว ${updatedCount} คน`, 'success');
+  } catch (err) {
+    console.error('Promote students error:', err);
+    showToast(`เลื่อนชั้นนักเรียนไม่สำเร็จ: ${translateAuthError(err)}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+function openEditClassroomModal(profile) {
+  if (!isStaff() || !profile || profile.role !== 'student') return;
+  state.editingClassroomId = profile.id;
+  el.editClassroomName.textContent = `${profile.full_name || profile.identifier || '-'}${profile.classroom ? ` (ปัจจุบัน ${profile.classroom})` : ' (ยังไม่มีชั้นปี/ห้อง)'}`;
+  el.editClassroomInput.value = profile.classroom || '';
+  el.editClassroomError.classList.add('hidden');
+  el.editClassroomError.textContent = '';
+  el.editClassroomModal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+  el.editClassroomInput.focus();
+}
+
+function closeEditClassroomModal() {
+  state.editingClassroomId = null;
+  el.editClassroomModal.classList.add('hidden');
+  updateBodyOverflowLock();
+}
+
+async function handleEditClassroomSubmit(e) {
+  e.preventDefault();
+  if (!isStaff()) return;
+
+  const id = state.editingClassroomId;
+  const value = el.editClassroomInput.value.trim();
+  const classroomPattern = /^(?:ม\.?|m\.?|มัธยมศึกษาปีที่)?\s*[1-6](?:\s*\/\s*\d{1,2})?$/i;
+
+  if (!id) return;
+  if (!value || !classroomPattern.test(value)) {
+    el.editClassroomError.textContent = 'กรอกชั้นปี/ห้องให้ถูกต้อง เช่น 5/2 หรือ 6/2';
+    el.editClassroomError.classList.remove('hidden');
+    el.editClassroomInput.focus();
+    return;
+  }
+
+  el.editClassroomError.classList.add('hidden');
+  showLoading('กำลังบันทึกชั้นปี/ห้อง...');
+
+  try {
+    const { error } = await supabaseClient
+      .from('profiles')
+      .update({ classroom: value })
+      .eq('id', id);
+    if (error) throw error;
+
+    const target = state.profiles.find((p) => p.id === id);
+    if (target) target.classroom = value;
+    closeEditClassroomModal();
+    renderProfiles();
+    showToast(`บันทึกชั้นปี/ห้องเป็น "${value}" แล้ว`, 'success');
+  } catch (err) {
+    console.error('Edit classroom error:', err);
+    showToast(`บันทึกชั้นปี/ห้องไม่สำเร็จ: ${translateAuthError(err)}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+function openResetPasswordModal(profile) {
+  if (!isStaff() || !profile) return;
+  if (profile.role === 'admin' && !isAdmin()) return;
+  state.resettingPasswordId = profile.id;
+  el.resetPasswordName.textContent = `${profile.full_name || profile.identifier || '-'} (${profile.identifier || '-'})`;
+  el.resetPasswordInput.value = '';
+  el.resetPasswordError.classList.add('hidden');
+  el.resetPasswordError.textContent = '';
+  el.resetPasswordModal.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+  el.resetPasswordInput.focus();
+}
+
+function closeResetPasswordModal() {
+  state.resettingPasswordId = null;
+  el.resetPasswordInput.value = '';
+  el.resetPasswordModal.classList.add('hidden');
+  updateBodyOverflowLock();
+}
+
+async function handleResetPasswordSubmit(e) {
+  e.preventDefault();
+  if (!isStaff()) return;
+
+  const id = state.resettingPasswordId;
+  const newPassword = el.resetPasswordInput.value;
+
+  if (!id) return;
+  if (!newPassword || newPassword.length < 6) {
+    el.resetPasswordError.textContent = 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร';
+    el.resetPasswordError.classList.remove('hidden');
+    el.resetPasswordInput.focus();
+    return;
+  }
+
+  el.resetPasswordError.classList.add('hidden');
+  showLoading('กำลังเปลี่ยนรหัสผ่าน...');
+
+  try {
+    const { data, error } = await supabaseClient.rpc('admin_reset_password', {
+      p_user_id: id,
+      p_new_password: newPassword
+    });
+    if (error) throw error;
+    if (data === false) throw new Error('user_not_found');
+
+    closeResetPasswordModal();
+    showToast('เปลี่ยนรหัสผ่านใหม่แล้ว', 'success');
+  } catch (err) {
+    console.error('Reset password error:', err);
+    showToast(`เปลี่ยนรหัสผ่านไม่สำเร็จ: ${translateAuthError(err)}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
 
 function openDetailModal(item) {
   const badge = getStatusBadgeMeta(item.status);
@@ -2290,6 +2568,19 @@ function bindEvents() {
     renderProfiles();
   });
 
+  el.managePromoteBtn.addEventListener('click', () => {
+    if (!isStaff()) return;
+    const fromGrade = state.manageFilters.grad;
+    if (!/^[1-5]$/.test(fromGrade)) return;
+
+    const visible = state.visibleStudents;
+    const selected = visible.filter((p) => state.selectedProfileIds.has(p.id));
+    const targets = selected.length > 0 ? selected : visible;
+    if (targets.length === 0) return;
+
+    openPromoteModal(fromGrade, targets);
+  });
+
   el.manageSelectAll.addEventListener('change', () => {
     if (!isStaff()) return;
     if (el.manageSelectAll.checked) {
@@ -2314,6 +2605,27 @@ function bindEvents() {
       : `คุณต้องการลบนักเรียนระดับชั้นที่กรองอยู่ทั้งหมด ${ids.length} คน ใช่หรือไม่? บัญชีเข้าสู่ระบบจะถูกลบอย่างถาวร`;
     confirmDeleteProfiles(ids, desc);
   });
+
+  // Promote modal
+  el.promoteCancelBtn.addEventListener('click', closePromoteModal);
+  el.promoteModalConfirmBtn.addEventListener('click', promoteStudents);
+  el.promoteModal.addEventListener('click', (e) => {
+    if (e.target === el.promoteModal) closePromoteModal();
+  });
+
+  // Edit classroom modal
+  el.editClassroomCancel.addEventListener('click', closeEditClassroomModal);
+  el.editClassroomModal.addEventListener('click', (e) => {
+    if (e.target === el.editClassroomModal) closeEditClassroomModal();
+  });
+  el.formEditClassroom.addEventListener('submit', handleEditClassroomSubmit);
+
+  // Reset password modal
+  el.resetPasswordCancel.addEventListener('click', closeResetPasswordModal);
+  el.resetPasswordModal.addEventListener('click', (e) => {
+    if (e.target === el.resetPasswordModal) closeResetPasswordModal();
+  });
+  el.formResetPassword.addEventListener('submit', handleResetPasswordSubmit);
 
   // Detail modal
   el.modalCloseBtn.addEventListener('click', closeDetailModal);
@@ -2359,6 +2671,9 @@ function bindEvents() {
     closeDetailModal();
     closeReturnModal();
     closeConfirmModal();
+    closePromoteModal();
+    closeEditClassroomModal();
+    closeResetPasswordModal();
   });
 }
 

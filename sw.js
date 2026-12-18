@@ -1,4 +1,4 @@
-const CACHE_NAME = 'findu-v8';
+const CACHE_NAME = 'findu-v9';
 const ASSETS = [
   './',
   './index.html',
