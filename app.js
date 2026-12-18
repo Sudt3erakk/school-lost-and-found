@@ -2850,10 +2850,8 @@ function bindEvents() {
   el.formStudentLogin.addEventListener('submit', handleStudentLogin);
   el.formTeacherLogin.addEventListener('submit', handleTeacherLogin);
 
-  // Header actions
-  [el.btnThemeToggle, el.btnThemeToggleAuth].forEach((btn) => {
-    if (btn) btn.addEventListener('click', toggleTheme);
-  });
+  // Header actions (theme toggle is bound separately in bindThemeControls, so it
+  // keeps working even if the rest of the app fails to start)
   el.btnLogout.addEventListener('click', handleLogout);
   el.btnRefresh.addEventListener('click', () => {
     if (state.currentView === 'students') {
@@ -3101,8 +3099,12 @@ function toggleTheme() {
   applyTheme(next);
 }
 
+let themeSystemBound = false;
+
 function initTheme() {
   applyTheme(getSavedTheme() || document.documentElement.getAttribute('data-theme') || getSystemTheme());
+  if (themeSystemBound) return;
+  themeSystemBound = true;
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onSystemChange = (e) => {
@@ -3112,8 +3114,24 @@ function initTheme() {
   }
 }
 
-async function initApp() {
+// One delegated click listener handles every .theme-toggle-btn button
+// (#btn-theme-toggle in the header and #btn-theme-toggle-auth on the login page).
+// It runs as soon as app.js loads, without waiting for initApp.
+function bindThemeControls() {
+  if (document.documentElement.dataset.themeBound === '1') return;
+  document.documentElement.dataset.themeBound = '1';
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    const btn = target && target.closest ? target.closest('.theme-toggle-btn') : null;
+    if (!btn) return;
+    toggleTheme();
+  });
   initTheme();
+}
+
+bindThemeControls();
+
+async function initApp() {
   bindEvents();
   initPWA();
   el.itemFoundDate.value = getTodayDateString();
