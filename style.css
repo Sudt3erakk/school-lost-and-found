@@ -198,6 +198,129 @@ body {
   outline-offset: 2px;
 }
 
+/* Annual report table (screen) */
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  background-color: #ffffff;
+}
+
+.report-table th,
+.report-table td {
+  border: 1px solid #cbd5e1;
+  padding: 0.35rem 0.45rem;
+  vertical-align: top;
+  text-align: left;
+  word-break: break-word;
+  white-space: pre-line;
+}
+
+.report-table th {
+  background-color: #fef3c7;
+  font-weight: 700;
+  text-align: center;
+  font-size: 0.72rem;
+}
+
+.report-table td:first-child {
+  text-align: center;
+}
+
+.report-table tr.report-row-empty td {
+  height: 2.25rem;
+}
+
+/* Print-only report area */
+#report-print-area {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #report-print-area,
+  #report-print-area * {
+    visibility: visible !important;
+  }
+
+  #report-print-area {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  .report-print-page {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .report-print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .report-print-title {
+    text-align: center;
+    font-size: 14pt;
+    font-weight: 700;
+    margin: 0 0 3mm;
+  }
+
+  .report-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    table-layout: fixed;
+  }
+
+  .report-print-table th,
+  .report-print-table td {
+    border: 1px solid #334155;
+    padding: 2mm 1.6mm;
+    vertical-align: top;
+    text-align: left;
+    word-break: break-word;
+  }
+
+  .report-print-table th {
+    background-color: #fde68a !important;
+    text-align: center;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .report-print-table td:first-child {
+    text-align: center;
+  }
+
+  .report-print-table tbody tr {
+    height: 11mm;
+  }
+
+  .report-print-footer {
+    text-align: right;
+    font-size: 8pt;
+    margin-top: 1.5mm;
+    color: #475569;
+  }
+}
+
 /* Line clamp helper */
 .line-clamp-2 {
   display: -webkit-box;
