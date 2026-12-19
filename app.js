@@ -2543,7 +2543,7 @@ function openInstallGuide(mode) {
   if (!el.installGuideModal) return;
   if (mode === 'ios') {
     el.installGuideTitle.textContent = 'เพิ่มไปยังหน้าจอโฮม';
-    el.installGuideDesc.textContent = 'กดปุ่มแชร์ (Share) ด้านล่าง → เลือก "เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen)';
+    el.installGuideDesc.textContent = 'กดปุ่มแชร์ (Share) ด้านล่าง → เลือก "เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen) หากไม่เห็นเมนูนี้ ให้กดเปิดลิงก์ใน Safari ก่อน แล้วค่อยกดปุ่มแชร์ (Share) → เลือก \'เพิ่มไปยังหน้าจอโฮม\'';
   } else {
     el.installGuideTitle.textContent = 'เพิ่มไปยังหน้าจอโฮม';
     el.installGuideDesc.textContent = 'เปิดเมนูของเบราว์เซอร์ (⋮ หรือ ⋯) แล้วเลือก "ติดตั้งแอป" หรือ "เพิ่มไปยังหน้าจอโฮม"';

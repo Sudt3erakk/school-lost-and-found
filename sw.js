@@ -1,9 +1,9 @@
-const CACHE_NAME = 'findu-v14';
+const CACHE_NAME = 'findu-v15';
 const ASSETS = [
   './',
   './index.html',
   './style.css?v=14',
-  './app.js?v=14',
+  './app.js?v=15',
   './manifest.json',
   './icons/logo.png',
   './icons/icon-192.png',
