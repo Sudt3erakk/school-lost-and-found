@@ -127,6 +127,10 @@ const el = {
   btnLogout: document.getElementById('btn-logout'),
   btnThemeToggle: document.getElementById('btn-theme-toggle'),
   btnThemeToggleAuth: document.getElementById('btn-theme-toggle-auth'),
+  btnInstallApp: document.getElementById('btn-install-app'),
+  installGuideModal: document.getElementById('install-guide-modal'),
+  installGuideTitle: document.getElementById('install-guide-title'),
+  installGuideDesc: document.getElementById('install-guide-desc'),
 
   authView: document.getElementById('auth-view'),
   tabRoleStudent: document.getElementById('tab-role-student'),
@@ -2514,32 +2518,116 @@ function initPWA() {
       console.warn('Service worker registration failed:', err);
     });
   }
+}
 
+// ---------------- Install to home screen (PWA) ----------------
+
+function isStandaloneMode() {
+  return (
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true
+  );
+}
+
+function isIosDevice() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function hideInstallEntryPoints() {
+  if (el.btnInstallApp) el.btnInstallApp.classList.add('hidden');
+  if (el.pwaInstallBanner) el.pwaInstallBanner.classList.add('hidden');
+}
+
+function openInstallGuide(mode) {
+  if (!el.installGuideModal) return;
+  if (mode === 'ios') {
+    el.installGuideTitle.textContent = 'เพิ่มไปยังหน้าจอโฮม';
+    el.installGuideDesc.textContent = 'กดปุ่มแชร์ (Share) ด้านล่าง → เลือก "เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen)';
+  } else {
+    el.installGuideTitle.textContent = 'เพิ่มไปยังหน้าจอโฮม';
+    el.installGuideDesc.textContent = 'เปิดเมนูของเบราว์เซอร์ (⋮ หรือ ⋯) แล้วเลือก "ติดตั้งแอป" หรือ "เพิ่มไปยังหน้าจอโฮม"';
+  }
+  el.installGuideModal.classList.remove('hidden');
+}
+
+function closeInstallGuide() {
+  if (el.installGuideModal) el.installGuideModal.classList.add('hidden');
+}
+
+async function handleInstallClick() {
+  if (isStandaloneMode()) {
+    hideInstallEntryPoints();
+    return;
+  }
+  if (isIosDevice()) {
+    openInstallGuide('ios');
+    return;
+  }
+  const promptEvent = state.deferredInstallPrompt;
+  if (!promptEvent) {
+    openInstallGuide('other');
+    return;
+  }
+  state.deferredInstallPrompt = null;
+  try {
+    promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice && choice.outcome === 'accepted') {
+      hideInstallEntryPoints();
+    }
+  } catch (err) {
+    console.warn('Install prompt failed:', err);
+  }
+}
+
+let installControlsBound = false;
+
+function bindInstallControls() {
+  if (installControlsBound) return;
+  installControlsBound = true;
+
+  if (isStandaloneMode()) hideInstallEntryPoints();
+
+  // Capture the deferred prompt so Chrome/Edge can open the install dialog on click.
+  // preventDefault() stops the browser's default mini-infobar.
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     state.deferredInstallPrompt = e;
-    el.pwaInstallBanner.classList.remove('hidden');
   });
 
-  el.btnPwaInstall.addEventListener('click', async () => {
-    if (!state.deferredInstallPrompt) return;
-    state.deferredInstallPrompt.prompt();
-    const { outcome } = await state.deferredInstallPrompt.userChoice;
-    if (outcome === 'accepted') {
-      el.pwaInstallBanner.classList.add('hidden');
-    }
+  window.addEventListener('appinstalled', () => {
     state.deferredInstallPrompt = null;
+    hideInstallEntryPoints();
+    closeInstallGuide();
   });
 
-  // Show subtle iOS Safari A2HS guide if not already installed
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  if (isIos && !isStandalone) {
-    el.pwaInstallDesc.textContent = 'บน iOS: แตะปุ่มแชร์ (Share) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"';
-    el.btnPwaInstall.classList.add('hidden');
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target || !target.closest) return;
+    if (target.closest('#btn-install-app') || target.closest('#btn-pwa-install')) {
+      handleInstallClick();
+      return;
+    }
+    if (target.closest('[data-install-guide-close]') || target === el.installGuideModal) {
+      closeInstallGuide();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeInstallGuide();
+  });
+
+  // iOS Safari shows the button always and opens the Share-sheet guide on tap.
+  if (isIosDevice() && !isStandaloneMode() && el.pwaInstallBanner) {
+    if (el.pwaInstallDesc) {
+      el.pwaInstallDesc.textContent = 'บน iOS: แตะปุ่มแชร์ (Share) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"';
+    }
     el.pwaInstallBanner.classList.remove('hidden');
   }
 }
+
+bindInstallControls();
 
 // ============================================================================
 // Annual Report (สรุปผลรายปี) — teacher / staff / admin only

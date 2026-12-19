@@ -8,6 +8,7 @@
   <!-- PWA Meta Tags (Android & iOS) -->
   <meta name="description" content="FINDU ระบบแจ้งพบและติดตามของหายภายในโรงเรียน" />
   <meta name="theme-color" content="#6d34c9" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="FINDU" />
@@ -62,7 +63,7 @@
   </script>
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="./style.css?v=13" />
+  <link rel="stylesheet" href="./style.css?v=14" />
 </head>
 <body class="min-h-screen app-bg text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-800">
 
@@ -103,6 +104,11 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m3 6V7m3 10v-4M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z" />
           </svg>
           <span id="btn-nav-report-label">สรุปรายปี</span>
+        </button>
+        <button id="btn-install-app" type="button" class="p-2 rounded-2xl text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors" title="เพิ่มไปยังหน้าจอโฮม" aria-label="เพิ่มไปยังหน้าจอโฮม">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v11m0 0l-4-4m4 4l4-4M5 17v2a1 1 0 001 1h12a1 1 0 001-1v-2" />
+          </svg>
         </button>
         <button id="btn-theme-toggle" type="button" class="theme-toggle-btn p-2 rounded-2xl text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors" title="สลับธีมสว่าง/มืด" aria-label="สลับธีมสว่าง/มืด">
           <svg data-theme-icon="sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -950,11 +956,27 @@
     </div>
   </div>
 
+  <!-- Install-to-home-screen guide (iOS Safari / fallback) -->
+  <div id="install-guide-modal" class="hidden fixed inset-0 z-50 bg-brand-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="install-guide-title">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-xl border border-brand-100 p-5 animate-slide-up">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="install-guide-title" class="text-base font-bold text-brand-900">เพิ่มไปยังหน้าจอโฮม</h3>
+        <button type="button" data-install-guide-close aria-label="ปิดหน้าต่าง" class="p-1.5 rounded-xl text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p id="install-guide-desc" class="text-sm text-slate-600 mt-3 leading-relaxed"></p>
+      <button type="button" data-install-guide-close class="mt-4 w-full py-2.5 px-4 rounded-2xl brand-gradient text-white text-sm font-semibold">เข้าใจแล้ว</button>
+    </div>
+  </div>
+
   <!-- SheetJS (xlsx) CDN for annual report export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- Supabase JS v2 CDN -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- App Script -->
-  <script src="./app.js?v=13"></script>
+  <script src="./app.js?v=14"></script>
 </body>
 </html>
